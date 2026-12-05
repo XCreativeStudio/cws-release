@@ -19,7 +19,7 @@ npx -y cws-release -- cws release   # every release
 ```
 
 Until `cws-release` is on npm, use
-`npx -y --package=github:niexia/cws-publish -- cws <command>`.
+`npx -y --package=github:XCreativeStudio/cws-publish -- cws <command>`.
 
 The bare `npx -y <spec> <args>` form does **not** work here — npx passes `init`
 to `cws` as if it were a package name, and you get the `--help` text instead.
@@ -57,7 +57,7 @@ npm run cws release
 ## CI / as a GitHub Action
 
 ```yaml
-- uses: niexia/cws-publish@v1
+- uses: XCreativeStudio/cws-publish@v1
   with:
     command: release
   env:
@@ -75,7 +75,7 @@ steps:
 
 ```sh
 mkdir -p .agents/skills
-git clone --depth 1 https://github.com/niexia/cws-publish.git .agents/skills/chrome-web-store-publish
+git clone --depth 1 https://github.com/XCreativeStudio/cws-publish.git .agents/skills/chrome-web-store-publish
 ```
 
 The agent then reads `SKILL.md` and runs the npx or installed form from
@@ -89,4 +89,4 @@ repository that has already done A or B the agent needs no extra step.
 The npm name **`cws-publish` belongs to an unrelated project**, so never run
 `npx cws-publish` or `npm i -g cws-publish` — you would install someone else's
 code. This CLI is published as **`cws-release`**. If a release is not on npm yet,
-fall back to the `github:` specifier (`github:niexia/cws-publish`).
+fall back to the `github:` specifier (`github:XCreativeStudio/cws-publish`).

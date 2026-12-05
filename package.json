@@ -16,7 +16,7 @@
   "keywords": ["chrome-web-store", "chrome-extension", "publish", "cli", "devtools", "ci", "agent"],
   "license": "MIT",
   "publishConfig": { "access": "public" },
-  "homepage": "https://github.com/niexia/cws-publish#readme",
-  "bugs": { "url": "https://github.com/niexia/cws-publish/issues" },
-  "repository": { "type": "git", "url": "git+https://github.com/niexia/cws-publish.git" }
+  "homepage": "https://github.com/XCreativeStudio/cws-publish#readme",
+  "bugs": { "url": "https://github.com/XCreativeStudio/cws-publish/issues" },
+  "repository": { "type": "git", "url": "git+https://github.com/XCreativeStudio/cws-publish.git" }
 }

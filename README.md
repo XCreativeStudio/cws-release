@@ -45,8 +45,8 @@ cws release
 ```
 
 Until `cws-release` is on npm, use the GitHub specifier instead:
-`npx -y --package=github:niexia/cws-publish -- cws release` /
-`npm i -g github:niexia/cws-publish`.
+`npx -y --package=github:XCreativeStudio/cws-publish -- cws release` /
+`npm i -g github:XCreativeStudio/cws-publish`.
 
 Run `init` once in each extension repository: it writes a `.cws.json` template
 and copies the agent skill into `.agents/skills/chrome-web-store-publish/`.
@@ -156,7 +156,7 @@ As a GitHub Action (no install step, `result` and `code` as outputs):
 - uses: actions/setup-node@v4
   with:
     node-version: 22          # the CLI needs Node ≥ 22; the action checks this
-- uses: niexia/cws-publish@v1
+- uses: XCreativeStudio/cws-publish@v1
   with:
     command: release
     zip: .output/*-chrome.zip

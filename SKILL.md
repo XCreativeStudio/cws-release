@@ -25,7 +25,7 @@ correctly. Run `cws init` once per repository: it writes the `.cws.json`
 template and copies this skill into `.agents/skills/` when missing. Do not
 retry with a bare `npx cws-publish` — that name on npm is another project. The
 package is `cws-release`; if a release is not on npm yet, use
-`--package=github:niexia/cws-publish --`.
+`--package=github:XCreativeStudio/cws-publish --`.
 
 A clone whose `cws.mjs --help` shows no `init` line predates `init`; run it with
 the npx form above.
@@ -141,7 +141,7 @@ Prefer the Action — it installs the CLI and returns `result` (the JSON
 envelope) and `code` (the error code) as outputs:
 
 ```yaml
-- uses: niexia/cws-publish@v1
+- uses: XCreativeStudio/cws-publish@v1
   with:
     command: release
     zip: .output/*-chrome.zip

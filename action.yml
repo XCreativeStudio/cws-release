@@ -1,6 +1,6 @@
 name: 'Publish Chrome extension to Chrome Web Store'
 description: 'Upload and publish a Chrome extension with the Chrome Web Store API v2, using a service account.'
-author: 'niexia'
+author: 'XCreativeStudio'
 branding:
   icon: 'upload-cloud'
   color: 'green'
@@ -77,7 +77,7 @@ runs:
           # The npm name may not be published yet; fall back to the git repository
           # so the action works today and keeps working afterwards.
           npm install --global --no-audit --no-fund cws-release 2>/dev/null \
-            || npm install --global --no-audit --no-fund github:niexia/cws-publish
+            || npm install --global --no-audit --no-fund github:XCreativeStudio/cws-publish
         fi
 
     - name: Run cws
