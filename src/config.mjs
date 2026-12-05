@@ -8,9 +8,11 @@ export const PUBLISH_TYPES = ['DEFAULT_PUBLISH', 'STAGED_PUBLISH'];
 const ITEM_ID = /^[a-p]{32}$/;
 
 export class ConfigError extends Error {
-  constructor(message) {
+  constructor(message, { code = 'MISCONFIGURED', hint } = {}) {
     super(message);
     this.name = 'ConfigError';
+    this.code = code;
+    this.hint = hint;
   }
 }
 
@@ -85,25 +87,28 @@ export function requireFields(config, fields) {
  */
 export function resolveZipPath(spec, cwd = process.cwd()) {
   if (!spec) {
-    throw new ConfigError('no package: pass a zip path, or set "zip" in .cws.json');
+    throw new ConfigError('no package: pass a zip path, or set "zip" in .cws.json', { code: 'INVALID_PACKAGE' });
   }
   if (!/[*?]/.test(spec)) {
     const path = resolve(cwd, spec);
-    if (!existsSync(path)) throw new ConfigError(`package not found: ${path}`);
+    if (!existsSync(path)) throw new ConfigError(`package not found: ${path}`, { code: 'INVALID_PACKAGE' });
     return path;
   }
 
   const dir = resolve(cwd, dirname(spec));
   const pattern = basename(spec);
-  if (!existsSync(dir)) throw new ConfigError(`package directory not found: ${dir}`);
+  if (!existsSync(dir)) throw new ConfigError(`package directory not found: ${dir}`, { code: 'INVALID_PACKAGE' });
   const source = pattern.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.');
   const matcher = new RegExp(`^${source}$`);
   const matches = readdirSync(dir)
     .filter((name) => matcher.test(name))
     .sort();
-  if (matches.length === 0) throw new ConfigError(`no package matches ${spec}`);
+  if (matches.length === 0) throw new ConfigError(`no package matches ${spec}`, { code: 'INVALID_PACKAGE' });
   if (matches.length > 1) {
-    throw new ConfigError(`ambiguous package: ${matches.length} files match ${spec} (${matches.join(', ')})`);
+    throw new ConfigError(`ambiguous package: ${matches.length} files match ${spec} (${matches.join(', ')})`, {
+      code: 'INVALID_PACKAGE',
+      hint: 'Remove the stale zips or pass the exact file path.',
+    });
   }
   return join(dir, matches[0]);
 }

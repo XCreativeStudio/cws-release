@@ -9,6 +9,25 @@ description: Use when uploading or publishing a Chrome extension to the Chrome W
 v2. It authenticates with a Google Cloud service account, uploads a zip,
 submits it for review, and reports status.
 
+## Getting the CLI into the repository
+
+Nothing is installed next to this file: GitHub is the source. Use whichever
+form is already available, from the repository root:
+
+```sh
+npx -y --package=github:niexia/cws-publish -- cws <command>   # nothing installed
+npm run cws <command>                                          # "scripts": { "cws": "cws" }
+node <skill-dir>/cws.mjs <command>                             # this clone, no network
+```
+
+Both npm forms run with the repository root as cwd, so `.cws.json` resolves
+correctly. Run `cws init` once per repository: it writes the `.cws.json`
+template and copies this skill into `.agents/skills/` when missing. Do not
+retry with a bare `npx cws-publish` — that name on npm is another project.
+
+A clone whose `cws.mjs --help` shows no `init` line predates `init`; run it with
+the npx form above.
+
 ## Preconditions
 
 - The item already exists in the store: the **first** upload and the listing,
@@ -50,10 +69,11 @@ Environment variables override the file: `CWS_PUBLISHER_ID`, `CWS_ITEM_ID`
 
 ## Commands
 
-Run from the repository root. `node <skill-dir>/cws.mjs …` resolves `.cws.json`
-from the working directory.
+Run from the repository root. `node <skill-dir>/cws.mjs …` and
+`npm run cws …` both resolve `.cws.json` from there.
 
 ```sh
+cws init               # write .cws.json + this skill into the current repository
 cws check              # prove the credentials work, then print the item status
 cws upload             # upload .cws.json's zip (or: cws upload path/to.zip)
 cws publish            # submit the uploaded package for review
@@ -67,7 +87,34 @@ secret works" in three seconds.
 
 Options: `--staged` (STAGED_PUBLISH: approved but not deployed), `--live`
 (DEFAULT_PUBLISH), `--block-on-warnings`, `--json`, `--timeout <ms>`,
-`--config <path>`, `--api <url>` (mock stores).
+`--config <path>`, `--api <url>` (mock stores), `--force` (with `init`).
+
+## Always pass `--json`
+
+Do not parse the human output. With `--json`:
+
+- success: stdout is `{ "ok": true, "command": "<name>", "data": { ...raw API } }`;
+- failure: stderr holds one line starting with `cws:json ` followed by
+  `{ "ok": false, "error": { "code", "status", "reason", "message", "hint" } }`.
+
+Branch on `error.code`, never on the message text:
+
+| `code` | What it means | Do next |
+| --- | --- | --- |
+| `NO_CREDENTIALS` | No key or token in the environment | Ask the user for `CWS_SERVICE_ACCOUNT_FILE`; do not retry |
+| `CREDENTIALS_UNREADABLE` | Key file missing or malformed | Ask for the whole key file; newlines are often lost |
+| `AUTH_FAILED` | Google rejected the token | Re-run the token exchange once; two failures means the key is wrong |
+| `PUBLISHER_FORBIDDEN` | Account not authorized | The user must add the service account in the dashboard |
+| `ITEM_NOT_FOUND` | Wrong `itemId`/`publisherId` | Fix `.cws.json`; do not retry |
+| `ITEM_STATE_CONFLICT` | State blocks this | Run `cws status`, report the state |
+| `RATE_LIMITED` | Throttled | Back off (seconds to minutes), then retry once |
+| `UPLOAD_REJECTED` | Package rejected | Report the reason; usually the version did not increase |
+| `UPLOAD_TIMEOUT` | Async upload did not settle | Report and suggest `--timeout`; do not re-upload blindly |
+| `MISCONFIGURED` / `INVALID_PACKAGE` | Repository problem | Fix, then retry |
+| `USAGE` | Bad arguments (exit 2) | Fix the command; never retry unchanged |
+
+Extract the envelope with `sed -n 's/^cws:json //p' <stderr>` and parse it as
+JSON; everything else on stderr is progress text.
 
 ## Guardrails
 
@@ -89,18 +136,22 @@ Options: `--staged` (STAGED_PUBLISH: approved but not deployed), `--live`
 ## CI (GitHub Actions)
 
 ```yaml
-- run: node .agents/skills/chrome-web-store-publish/cws.mjs release
+- run: npm i -g github:niexia/cws-publish
+- run: cws release
   env:
     CWS_SERVICE_ACCOUNT: ${{ secrets.CWS_SERVICE_ACCOUNT }}
     CWS_ZIP: .output/*-chrome.zip
 ```
 
-The job needs no `pnpm install`: the CLI has no dependencies.
+The CLI has no dependencies, so the install step only clones and caches it; no
+`pnpm install` is needed. `npx -y --package=github:niexia/cws-publish -- cws release`
+also works as a single step — the cache warm-up is the only cost from then on.
 
 ## Troubleshooting
 
 | Symptom | Cause |
 | --- | --- |
+| `error.code` is the first thing to read | See the table above; the message is for the user |
 | `HTTP 401` from the API | Token expired (≈1 h) or the key is wrong; re-run the token exchange |
 | `HTTP 403 PERMISSION_DENIED` | Service account not added to this publisher, or wrong `publisherId` |
 | `HTTP 404` on `:fetchStatus` | Wrong `itemId`/`publisherId`, or the item does not exist yet |

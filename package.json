@@ -1,13 +1,16 @@
 {
-  "name": "cws-publish",
+  "name": "cwspublish",
   "version": "0.1.0",
   "description": "Zero-dependency CLI for the Chrome Web Store API v2: upload, publish and check extension status with a service account.",
   "type": "module",
   "bin": { "cws": "./cws.mjs" },
   "exports": { ".": "./src/index.mjs" },
-  "files": ["cws.mjs", "src", "SKILL.md", "README.md"],
+  "files": ["cws.mjs", "scripts", "src", "SKILL.md", "INSTALL.md", "README.md"],
   "engines": { "node": ">=22" },
   "scripts": {
+    "setup": "node scripts/install.mjs",
+    "cws": "node scripts/install.mjs",
+    "init": "node scripts/init.mjs",
     "test": "node --test"
   },
   "keywords": ["chrome-web-store", "chrome-extension", "publish", "cli", "devtools"],

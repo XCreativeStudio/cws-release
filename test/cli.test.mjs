@@ -3,7 +3,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { runCli } from '../src/cli.mjs';
+import { JSON_PREFIX, runCli } from '../src/cli.mjs';
 
 const ITEM = 'a'.repeat(32);
 
@@ -103,8 +103,10 @@ test('--json keeps stdout machine-readable', async () => {
   });
   assert.equal(code, 0);
   const parsed = JSON.parse(stdout.text);
-  assert.equal(parsed.publish.state, 'PENDING_REVIEW');
-  assert.equal(parsed.status.publishedItemRevisionStatus.state, 'PUBLISHED');
+  assert.equal(parsed.ok, true);
+  assert.equal(parsed.command, 'release');
+  assert.equal(parsed.data.publish.state, 'PENDING_REVIEW');
+  assert.equal(parsed.data.status.publishedItemRevisionStatus.state, 'PUBLISHED');
 });
 
 test('explains a missing item id instead of failing on the URL', async () => {
@@ -144,4 +146,93 @@ test('prints usage for a missing or unknown command', async () => {
   assert.equal(await runCli({ argv: [], env: {}, stdout: sink(), stderr: empty }), 2);
   assert.match(empty.text, /Usage/);
   assert.equal(await runCli({ argv: ['deploy'], env: {}, stdout: sink(), stderr: sink() }), 2);
+});
+
+// --- stable error contract: agents branch on `code`, not on the message ---
+
+async function failingJson(argv, env = { CWS_ACCESS_TOKEN: 'tok' }, cwd = workspace()) {
+  const stdout = sink();
+  const stderr = sink();
+  const code = await runCli({
+    argv: [...argv, '--json'],
+    env,
+    cwd,
+    stdout,
+    stderr,
+    fetchImpl: store().fetchImpl,
+    sleepImpl: noopSleep,
+  });
+  const line = stderr.text
+    .split('\n')
+    .find((entry) => entry.startsWith(JSON_PREFIX));
+  return { code, stdout: stdout.text, stderr: stderr.text, error: JSON.parse(line.slice(JSON_PREFIX.length)) };
+}
+
+test('no credentials fails as NO_CREDENTIALS with a JSON envelope', async () => {
+  const { code, stderr, error } = await failingJson(['status'], {}, workspace());
+  assert.equal(code, 1);
+  assert.equal(error.ok, false);
+  assert.equal(error.error.code, 'NO_CREDENTIALS');
+  assert.match(error.error.hint, /CWS_SERVICE_ACCOUNT_FILE/);
+});
+
+test('missing identifiers fail as MISCONFIGURED', async () => {
+  const { code, error } = await failingJson(['status'], { CWS_ACCESS_TOKEN: 'tok' }, workspace({ publisherId: 'pub' }));
+  assert.equal(code, 1);
+  assert.equal(error.error.code, 'MISCONFIGURED');
+});
+
+test('a bad package fails as INVALID_PACKAGE', async () => {
+  const cwd = workspace();
+  writeFileSync(join(cwd, 'fake.zip'), 'not a zip');
+  const { code, error } = await failingJson(['upload', 'fake.zip'], { CWS_ACCESS_TOKEN: 'tok' }, cwd);
+  assert.equal(code, 2);
+  assert.equal(error.error.code, 'USAGE');
+});
+
+test('an unknown command keeps the usage exit code in JSON mode', async () => {
+  const { code, error } = await failingJson(['nope']);
+  assert.equal(code, 2);
+  assert.equal(error.error.code, 'USAGE');
+});
+
+test('HTTP 403 maps to PUBLISHER_FORBIDDEN with the reason and a hint', async () => {
+  const forbidden = async (url) => {
+    if (url.includes(':fetchStatus')) {
+      return json({ error: { code: 403, status: 'PERMISSION_DENIED', message: 'The caller does not have permission' } }, 403);
+    }
+    return json({});
+  };
+  const stderr = sink();
+  const stdout = sink();
+  const code = await runCli({
+    argv: ['status', '--json'],
+    env: { CWS_ACCESS_TOKEN: 'tok' },
+    cwd: workspace(),
+    stdout,
+    stderr,
+    fetchImpl: forbidden,
+  });
+  assert.equal(code, 1);
+  assert.equal(stdout.text, '');
+  const line = stderr.text.split('\n').find((entry) => entry.startsWith(JSON_PREFIX));
+  const { error } = JSON.parse(line.slice(JSON_PREFIX.length));
+  assert.equal(error.code, 'PUBLISHER_FORBIDDEN');
+  assert.equal(error.status, 403);
+  assert.equal(error.reason, 'PERMISSION_DENIED');
+  assert.match(error.hint, /Developer Dashboard/);
+});
+
+test('HTTP 404 maps to ITEM_NOT_FOUND and 401 to AUTH_FAILED', async () => {
+  const statusOf = (status, googleStatus) => async () =>
+    json({ error: { code: status, status: googleStatus, message: 'nope' } }, status);
+  const run = async (fetchImpl) => {
+    const stderr = sink();
+    await runCli({ argv: ['status', '--json'], env: { CWS_ACCESS_TOKEN: 'tok' }, cwd: workspace(), stdout: sink(), stderr, fetchImpl });
+    const line = stderr.text.split('\n').find((entry) => entry.startsWith(JSON_PREFIX));
+    return JSON.parse(line.slice(JSON_PREFIX.length)).error.code;
+  };
+  assert.equal(await run(statusOf(404, 'NOT_FOUND')), 'ITEM_NOT_FOUND');
+  assert.equal(await run(statusOf(401, 'UNAUTHENTICATED')), 'AUTH_FAILED');
+  assert.equal(await run(statusOf(429, 'RESOURCE_EXHAUSTED')), 'RATE_LIMITED');
 });
