@@ -120,8 +120,8 @@
 | --- | --- | --- | --- |
 | ~~P0~~ ✅ | `--json` 全命令 + 稳定错误码 | 已实现：`{ ok, command, data }` / `cws:json {...}`，14 个 `code`，40 个用例 | 已交付 |
 | ~~P0~~ ✅ | README 顶部 v1 关停说明 + 迁移指引 | 已实现；另加「For agents and scripts」契约小节 | 已交付 |
-| P1 | GitHub composite Action | 一个 tag 触发的 workflow 能把扩展发出去 | 低 |
-| P1 | `cws explain` + 错误 `hint` | 无凭据/403/版本未递增三种场景有明确提示 | 低 |
+| ~~P1~~ ✅ | GitHub composite Action | 已实现：action.yml + v1 标签；本地模拟覆盖成功/403/崩溃三种路径 | 已交付 |
+| ~~P1~~ ⚠️ | `cws explain` + 错误 `hint` | `hint` 已随每个 `code` 输出（无凭据/403/超时等）；独立 `explain` 命令暂不需要 | 大部分已交付 |
 | P2 | `metrics` / `reviews` / `rating` | 对真实 item 拉到数据；无数据时返回空而非报错 | 中（需要真实凭据验证字段） |
 | P2 | `rollback`（validateOnly 两步） | 干跑不改变线上；正式执行需显式确认 | **高**：破坏性 |
 | P3 | `deploy-percentage` + 分阶段发布 | 与 `--staged` 联动；有回退路径 | 中 |
@@ -135,4 +135,4 @@
 2. ~~是否改名~~ → **`cwspublish`**，npm 上可用；命令名仍为 `cws`。
 3. ~~`rollback` 是否纳入~~ → **放弃**（破坏性，不在路线图内）。
 
-剩余待决：GitHub Action 的形态（composite vs. 纯文档示例）待 P1 开工时再定。
+剩余待决：`metrics`/`reviews`/`rating`（P2）是否需要真实凭据联调后再上线。
