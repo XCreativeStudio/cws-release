@@ -1,5 +1,7 @@
 # Error codes
 
+**English** · [简体中文](/cws-release/zh-CN/errors.html)
+
 Every failure under `--json` writes one line to stderr:
 
 ```

@@ -1,5 +1,7 @@
 # CI setup
 
+**English** · [简体中文](/cws-release/zh-CN/index.html)
+
 Three ways to run `cws` in a pipeline. All of them read `.cws.json` from the
 repository root and take credentials from the environment.
 

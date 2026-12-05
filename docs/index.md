@@ -7,6 +7,8 @@ description: Publish Chrome extensions from the terminal, CI, or an AI agent —
 
 **Publish Chrome extensions from the terminal, your CI, or an AI agent.**
 
+**English** · [简体中文](/cws-release/zh-CN/index.html)
+
 Stop clicking through the developer dashboard for every release. `cws` uploads
 your zip, submits it for review, and reports the store's real state — or the
 exact reason it refused. One Node CLI, no dependencies.
