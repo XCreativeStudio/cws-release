@@ -1,0 +1,177 @@
+---
+title: cws-release
+description: Publish Chrome extensions from the terminal, CI, or an AI agent — with the Chrome Web Store API v2.
+---
+
+# cws-release
+
+**Publish Chrome extensions from the terminal, your CI, or an AI agent.**
+
+Stop clicking through the developer dashboard for every release. `cws` uploads
+your zip, submits it for review, and reports the store's real state — or the
+exact reason it refused. One Node CLI, no dependencies.
+
+```sh
+npm i -D cws-release     # in your extension repository
+npx cws-release init     # once: writes .cws.json and the agent skill
+npx cws-release check    # proves the credentials work, in three seconds
+npx cws-release release  # upload -> submit for review -> print the state
+```
+
+---
+
+## What it does
+
+| Command | What it does |
+| --- | --- |
+| `cws init` | Write a `.cws.json` template and the agent skill into a repository |
+| `cws check` | Exchange the token and call `fetchStatus`; separates "the secret is set" from "the secret works" |
+| `cws upload [zip]` | Upload the package, then wait for asynchronous processing |
+| `cws publish` | Submit the uploaded package for review |
+| `cws release [zip]` | upload → publish → status, in one step |
+| `cws status` | Published and submitted revision state |
+| `cws cancel` | Cancel a submission that is under review |
+
+The API cannot create a new item: the first upload and the listing, privacy and
+visibility tabs are done by hand in the Developer Dashboard. Everything after
+that is scriptable.
+
+## Why this one
+
+**No dependencies.** Node ≥ 22 signs the service-account JWT with `node:crypto`
+and uses the built-in `fetch`. There is nothing to install, and nothing to audit
+beyond the 15 files you can read.
+
+**Service account, not a refresh token.** One key, added once in the Web Store
+dashboard, covers every item under that publisher and does not expire. No
+browser round trip, no token refresh plumbing.
+
+**Honest output.** `publish` returns a review state, not "live". The CLI prints
+the store's state instead of inventing one, so `status` is a trustworthy answer
+to "is it live yet?".
+
+**Built for agents.** Every command accepts `--json` and returns
+`{ ok, command, data }`. A failure returns a stable `error.code` with a hint,
+prefixed on stderr so it can be found among progress lines. No log scraping.
+
+```sh
+$ cws release --json 2>err.log
+cws:json {"ok":false,"error":{"code":"PUBLISHER_FORBIDDEN","status":403,
+  "reason":"PERMISSION_DENIED","message":"HTTP 403: …",
+  "hint":"Add the service-account email under Account in the Developer Dashboard, and check publisherId in .cws.json."}}
+```
+
+**A skill, not just a CLI.** [`SKILL.md`][skill] ships the procedure and the
+guardrails an agent needs — when to stop, what never to retry, which states mean
+"wait for a human".
+
+## Install
+
+| Your setup | Use | Where the version is pinned |
+| --- | --- | --- |
+| Several extensions | `npm i -D cws-release`, then `npx cws-release <cmd>` | `package.json` + lockfile, per repo |
+| One extension, or trying it | `npm i -g cws-release` | your machine |
+| A release pipeline | `uses: XCreativeStudio/cws-release@v1` | the tag |
+
+With a dev dependency, each repository pins its own version, so upgrading one
+extension never changes another and CI installs exactly what you tested. A
+global install pins nothing — every project on that machine shares one version.
+
+## Credentials
+
+Identifiers go in `.cws.json`, committed; the key never does:
+
+```json
+{
+  "publisherId": "…",
+  "itemId": "…",
+  "zip": ".output/*-chrome.zip"
+}
+```
+
+```sh
+export CWS_SERVICE_ACCOUNT_FILE="$HOME/.config/cws/service-account.json"   # local
+export CWS_SERVICE_ACCOUNT="$(cat key.json)"                               # CI secret
+```
+
+Setup, in full: enable **Chrome Web Store API** in Google Cloud, create a
+service account, download its JSON key, then add the service-account email under
+**Account** in the [Developer Dashboard][dashboard]. The publisher account needs
+2FA.
+
+## For agents and scripts
+
+`--json` makes the CLI an interface instead of a log. Success goes to stdout;
+progress goes to stderr.
+
+```jsonc
+{ "ok": true, "command": "release", "data": { "upload": {…}, "publish": {…}, "status": {…} } }
+```
+
+Branch on `error.code` — it never changes meaning:
+
+| `code` | Usual fix |
+| --- | --- |
+| `NO_CREDENTIALS` | Set `CWS_SERVICE_ACCOUNT_FILE` or `CWS_ACCESS_TOKEN` |
+| `PUBLISHER_FORBIDDEN` | Add the service account in the dashboard; check `publisherId` |
+| `UPLOAD_REJECTED` | Raise the manifest version above the published one |
+
+The full list of 14 codes, with meanings and retry guidance: [error codes](errors.md).
+
+## CI
+
+As a GitHub Action — it installs the CLI, checks the Node version, and exposes
+the JSON envelope as `result` and the failure code as `code`:
+
+```yaml
+- uses: actions/checkout@v4
+- uses: actions/setup-node@v4
+  with:
+    node-version: 22
+- uses: XCreativeStudio/cws-release@v1
+  with:
+    command: release
+    zip: .output/*-chrome.zip
+  env:
+    CWS_SERVICE_ACCOUNT: ${{ secrets.CWS_SERVICE_ACCOUNT }}
+```
+
+Credentials are not inputs: keep them in the step `env` so they never appear in
+the action's resolved inputs. Other CI systems, failure handling and pinning:
+[CI setup](ci.md).
+
+## What it does not do
+
+The v2 API offers more than this CLI calls. Not implemented: `fetchReviews`,
+`getRatingSummary`, `queryMetrics`, `rollback`, `setPublishedDeployPercentage`.
+
+Also out of the API's reach, so dashboard-only: creating a new item, editing the
+listing, screenshots, privacy answers, visibility and pricing.
+
+## Roadmap
+
+| Status | Item |
+| --- | --- |
+| ✅ | v2 API, service-account auth, `upload` / `publish` / `release` / `status` / `cancel` |
+| ✅ | `--json` on every command with 14 stable error codes |
+| ✅ | GitHub Action with `result` / `code` outputs |
+| ✅ | `cws init`: repository config and agent skill in one step |
+| Next | `metrics`, `reviews`, `rating` (needs live credentials to verify fields) |
+| Later | `deploy-percentage` with staged rollout |
+
+Not planned: `rollback` — it can break a live listing, and a wrong rollback is
+worse than a manual one.
+
+## Links
+
+- [Source and issues](https://github.com/XCreativeStudio/cws-release)
+- [npm package](https://www.npmjs.com/package/cws-release)
+- [Chrome Web Store API v2 reference][api]
+
+> **API version.** This talks to the Chrome Web Store API v2 only
+> (`chromewebstore.googleapis.com/v2`), which is the current API. If you are
+> evaluating an older tool, check which API it targets before it fails on you.
+
+[skill]: https://github.com/XCreativeStudio/cws-release/blob/main/SKILL.md
+[dashboard]: https://chrome.google.com/webstore/devconsole
+[api]: https://developer.chrome.com/docs/webstore/api

@@ -164,7 +164,7 @@ Implemented: `upload`, `publish` (DEFAULT and STAGED), `fetchStatus`,
 
 Not implemented: `fetchReviews`, `getRatingSummary`, `queryMetrics`, `rollback`,
 `setPublishedDeployPercentage`. The v2 API offers them; this CLI does not call
-them — see [docs/COMPARISON.md](docs/COMPARISON.md) for the roadmap.
+them — see the roadmap on the [project site](https://xcreativestudio.github.io/cws-release/).
 
 Outside the API's reach, so do these by hand in the dashboard: creating a new
 item, editing the listing, screenshots, privacy answers, visibility and

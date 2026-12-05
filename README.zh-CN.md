@@ -153,7 +153,7 @@ shell 保持粗粒度——`0` 成功、`1` 失败、`2` 用法错误——`data
 
 未实现：`fetchReviews`、`getRatingSummary`、`queryMetrics`、`rollback`、
 `setPublishedDeployPercentage`。v2 API 提供了它们，但本 CLI 不调用——路线图见
-[docs/COMPARISON.md](docs/COMPARISON.md)。
+[项目主页](https://xcreativestudio.github.io/cws-release/)。
 
 API 边界之外、需要在后台手动完成的：创建新条目、编辑商店信息、截图、隐私问卷、
 可见性和定价。

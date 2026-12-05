@@ -1,0 +1,11 @@
+title: cws-release
+description: Publish Chrome extensions from the terminal, CI, or an AI agent — with the Chrome Web Store API v2.
+
+# No remote theme: GitHub Pages renders Markdown with its built-in stylesheet,
+# so the site never fails on a theme download or a Gemfile.
+
+defaults:
+  - scope:
+      path: ""
+    values:
+      layout: default
