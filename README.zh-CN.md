@@ -31,9 +31,8 @@ npx cws-release release    # 上传 → 提交审核 → 打印状态
   且不会过期。
 - **诚实的输出。** `publish` 返回的是审核状态而不是"已上线"；CLI 打印商店的真实状态，
   不编造。
-- **为 AI 设计。** 所有命令都支持 `--json`，返回 `{ ok, command, data }`；失败返回
-  稳定的 `error.code` 和修复提示，不需要爬日志——见[给 AI 和脚本使用](#给-ai-和脚本使用)。
-- **附带 [skill](SKILL.md)** 给编码助手：操作流程、护栏和 CLI 放在一起。
+- **为 AI 设计。** 一条命令装好 skill（`npx skills add XCreativeStudio/cws-release`），
+  底层 CLI 用 JSON 作答、错误码稳定——见[配合 AI 助手使用](#配合-ai-助手使用)。
 
 ## 安装
 
@@ -93,9 +92,19 @@ export CWS_ACCESS_TOKEN="$(gcloud auth print-access-token \
 "到底上线了吗"——用 `status` 回答：`publishedItemRevisionStatus` 里的
 `PUBLISHED` 才算已上线，其余都还在审核中。
 
-## 给 AI 和脚本使用
+## 配合 AI 助手使用
 
-`--json` 把 CLI 变成可解析的接口，而不是需要爬取的日志。成功写 stdout；进度行写 stderr。
+安装 skill——[skills CLI][skills-cli] 支持 Claude Code、Codex、Cursor、Copilot 等 70+ 种助手：
+
+```sh
+npx skills add XCreativeStudio/cws-release
+```
+
+它会把内容装到 `.agents/skills/chrome-web-store-publish/`，同时带上**操作流程**
+（[`SKILL.md`](SKILL.md)）和**一份可运行的 CLI**，所以助手可以离线执行
+`node .agents/skills/chrome-web-store-publish/cws.mjs check`。
+
+之后 CLI 用 JSON 而非日志作答。成功写 stdout；进度行写 stderr。
 
 ```jsonc
 // cws release --json      (stdout)
@@ -166,6 +175,8 @@ node --test
 
 测试覆盖 JWT 签名、配置优先级、上传/发布请求结构、异步轮询、错误映射、JSON 错误契约，
 以及针对本地服务器的真实 HTTP 往返。无需任何凭据。
+
+[skills-cli]: https://github.com/vercel-labs/skills
 
 ## 许可证
 

@@ -17,7 +17,7 @@ npx cws-release check      # 三秒内验证凭据可用
 npx cws-release release    # 上传 → 提交审核 → 打印状态
 ```
 
-**简体中文** · [English](/)
+**简体中文** · [English](/cws-release/)
 
 ---
 
@@ -47,8 +47,8 @@ API 无法创建新条目：首次上传、商店信息、隐私问卷和可见�
 **诚实的输出。** `publish` 返回的是审核状态，不是"已上线"。CLI 打印商店的真实状态，
 不编造，所以 `status` 是"到底上线了吗"的可信答案。
 
-**为 AI 设计。** 所有命令支持 `--json`，返回 `{ ok, command, data }`；失败返回稳定的
-`error.code` 和修复提示，带前缀写在 stderr 上，便于在进度行中定位。不需要爬日志。
+**为 AI 设计。** 一条命令装好 skill，底层 CLI 用 JSON 作答、错误码稳定——
+见[配合 AI 助手使用](#配合-ai-助手使用)。
 
 ```sh
 $ cws release --json 2>err.log
@@ -93,15 +93,45 @@ export CWS_SERVICE_ACCOUNT="$(cat key.json)"                               # CI 
 然后在[开发者后台](https://chrome.google.com/webstore/devconsole)的 **Account** 页加入
 服务账号邮箱。发布者账号需要开启两步验证。
 
-## 给 AI 和脚本使用
+## 配合 AI 助手使用
 
-`--json` 把 CLI 变成接口，而不是日志。成功写 stdout；进度写 stderr。
+### 第一步：安装 skill
+
+```sh
+npx skills add XCreativeStudio/cws-release
+```
+
+[`skills`][skills-cli] 是跨 agent 的 skill 安装器，支持 Claude Code、Codex、Cursor、
+Copilot 等 70+ 种助手。它会把仓库克隆到 `.agents/skills/chrome-web-store-publish/`，
+并为检测到的每个助手建好软链接，不需要其他配置。
+
+这一步同时装好两样东西：**`SKILL.md`**（助手阅读的操作流程与护栏）和**一份可运行的
+CLI**，位于 `.agents/skills/chrome-web-store-publish/cws.mjs`。助手可以离线直接运行：
+
+```sh
+node .agents/skills/chrome-web-store-publish/cws.mjs check
+```
+
+更想走 npm？`npm i -D cws-release && npx cws-release init` 会把同一个 skill 写进同一个
+目录，适合不想克隆仓库的项目。
+
+### 第二步：助手拿到的是 JSON，不是日志
+
+所有命令支持 `--json`。成功时向 stdout 写一个信封；进度写 stderr。
 
 ```jsonc
 { "ok": true, "command": "release", "data": { "upload": {…}, "publish": {…}, "status": {…} } }
 ```
 
-对 `error.code` 分支——它的含义永不改变：
+失败时 stderr 只写一行，带前缀，便于在进度文本中定位：
+
+```sh
+cws:json {"ok":false,"error":{"code":"PUBLISHER_FORBIDDEN","status":403,
+  "reason":"PERMISSION_DENIED","message":"HTTP 403: …",
+  "hint":"Add the service-account email under Account in the Developer Dashboard, and check publisherId in .cws.json."}}
+```
+
+助手用 `sed -n 's/^cws:json //p'` 提取，然后对 `error.code` 分支——它的含义永不改变：
 
 | `code` | 通常的修复方式 |
 | --- | --- |
@@ -109,7 +139,13 @@ export CWS_SERVICE_ACCOUNT="$(cat key.json)"                               # CI 
 | `PUBLISHER_FORBIDDEN` | 在后台加入服务账号；检查 `publisherId` |
 | `UPLOAD_REJECTED` | 把 manifest 版本号提高到已发布版本之上 |
 
-全部 14 个错误码的含义与重试建议：[错误码说明](errors/)。
+### 第三步：拦住错误发布的护栏
+
+`SKILL.md` 告诉助手什么绝对不能做：商店拒绝的包不要重试；上传超时后不要重新上传
+（可能重复提交）；除非 `fetchStatus` 返回 `PUBLISHED`，否则不要报告"已上线"；绝不
+打印密钥。
+
+全部 14 个错误码的含义与重试建议：[错误码说明](/cws-release/zh-CN/errors.html)。
 
 ## CI
 
@@ -156,6 +192,8 @@ v2 API 提供的能力多于本 CLI 调用的。未实现：`fetchReviews`、`ge
 - [源码与 issue](https://github.com/XCreativeStudio/cws-release)
 - [npm 包](https://www.npmjs.com/package/cws-release)
 - [Chrome Web Store API v2 文档](https://developer.chrome.com/docs/webstore/api)
+
+[skills-cli]: https://github.com/vercel-labs/skills
 
 > **API 版本。** 本项目只使用 Chrome Web Store API v2
 > （`chromewebstore.googleapis.com/v2`），即当前版本。如果你在评估更早的工具，

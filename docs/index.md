@@ -52,9 +52,8 @@ browser round trip, no token refresh plumbing.
 the store's state instead of inventing one, so `status` is a trustworthy answer
 to "is it live yet?".
 
-**Built for agents.** Every command accepts `--json` and returns
-`{ ok, command, data }`. A failure returns a stable `error.code` with a hint,
-prefixed on stderr so it can be found among progress lines. No log scraping.
+**Built for agents.** One command installs the skill, and the CLI underneath
+answers in JSON with stable error codes — see [Using it with an AI agent](#using-it-with-an-ai-agent).
 
 ```sh
 $ cws release --json 2>err.log
@@ -101,22 +100,63 @@ service account, download its JSON key, then add the service-account email under
 **Account** in the [Developer Dashboard][dashboard]. The publisher account needs
 2FA.
 
-## For agents and scripts
+## Using it with an AI agent
 
-`--json` makes the CLI an interface instead of a log. Success goes to stdout;
-progress goes to stderr.
+### Step 1 — install the skill
+
+```sh
+npx skills add XCreativeStudio/cws-release
+```
+
+[`skills`][skills-cli] is the skill installer that works across Claude Code,
+Codex, Cursor, Copilot and 70+ other agents. It clones the repository into
+`.agents/skills/chrome-web-store-publish/` and symlinks it for each agent it
+detects. Nothing else to configure.
+
+This installs two things at once: **`SKILL.md`** (the procedure and guardrails
+the agent reads) and **a working copy of the CLI** at
+`.agents/skills/chrome-web-store-publish/cws.mjs`. The agent can run it offline:
+
+```sh
+node .agents/skills/chrome-web-store-publish/cws.mjs check
+```
+
+Prefer the npm route? `npm i -D cws-release && npx cws-release init` writes the
+same skill into the same directory, for projects that would rather not clone
+the repository.
+
+### Step 2 — the agent gets JSON, not logs
+
+Every command accepts `--json`. Success goes to stdout as an envelope; progress
+goes to stderr.
 
 ```jsonc
 { "ok": true, "command": "release", "data": { "upload": {…}, "publish": {…}, "status": {…} } }
 ```
 
-Branch on `error.code` — it never changes meaning:
+On failure exactly one line goes to stderr, prefixed so it can be found among
+the progress text:
+
+```sh
+cws:json {"ok":false,"error":{"code":"PUBLISHER_FORBIDDEN","status":403,
+  "reason":"PERMISSION_DENIED","message":"HTTP 403: …",
+  "hint":"Add the service-account email under Account in the Developer Dashboard, and check publisherId in .cws.json."}}
+```
+
+The agent extracts it with `sed -n 's/^cws:json //p'` and branches on
+`error.code`, which never changes meaning:
 
 | `code` | Usual fix |
 | --- | --- |
 | `NO_CREDENTIALS` | Set `CWS_SERVICE_ACCOUNT_FILE` or `CWS_ACCESS_TOKEN` |
 | `PUBLISHER_FORBIDDEN` | Add the service account in the dashboard; check `publisherId` |
 | `UPLOAD_REJECTED` | Raise the manifest version above the published one |
+
+### Step 3 — the guards that stop bad releases
+
+`SKILL.md` tells the agent what never to do: never retry a package the store
+rejected, never re-upload after a timeout (it can double-submit), never report
+"live" unless `fetchStatus` says `PUBLISHED`, and never print the key.
 
 The full list of 14 codes, with meanings and retry guidance: [error codes](errors.md).
 
@@ -177,3 +217,4 @@ worse than a manual one.
 [skill]: https://github.com/XCreativeStudio/cws-release/blob/main/SKILL.md
 [dashboard]: https://chrome.google.com/webstore/devconsole
 [api]: https://developer.chrome.com/docs/webstore/api
+[skills-cli]: https://github.com/vercel-labs/skills

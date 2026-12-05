@@ -34,11 +34,9 @@ manual.
   dashboard, covers every item under that publisher and does not expire.
 - **Honest output.** `publish` returns a review state, not "live"; the CLI prints
   the store's state instead of inventing one.
-- **Built for agents.** Every command accepts `--json` and returns
-  `{ ok, command, data }`; a failure returns a stable `error.code` and a hint on
-  what to fix. No log scraping — see [For agents and scripts](#for-agents-and-scripts).
-- **Ships as a [skill](SKILL.md)** for coding agents: the procedure, the
-  guardrails and the CLI live together.
+- **Built for agents.** One command installs the skill
+  (`npx skills add XCreativeStudio/cws-release`), and the CLI underneath answers
+  in JSON with stable error codes — see [Using it with an AI agent](#using-it-with-an-ai-agent).
 
 ## Install
 
@@ -101,10 +99,21 @@ Flags: `--staged` (`STAGED_PUBLISH`), `--live` (`DEFAULT_PUBLISH`),
 `status` is the honest answer to "is it live yet?": `PUBLISHED` in
 `publishedItemRevisionStatus` means live, anything else is still in review.
 
-## For agents and scripts
+## Using it with an AI agent
 
-`--json` turns the CLI into an interface instead of a log to scrape. Success
-goes to stdout; progress lines go to stderr.
+Install the skill — the [skills CLI][skills-cli] handles Claude Code, Codex,
+Cursor, Copilot and 70+ other agents:
+
+```sh
+npx skills add XCreativeStudio/cws-release
+```
+
+It lands in `.agents/skills/chrome-web-store-publish/` and brings **both** the
+procedure ([`SKILL.md`](SKILL.md)) and a working copy of the CLI, so the agent can
+run `node .agents/skills/chrome-web-store-publish/cws.mjs check` offline.
+
+Then the CLI answers in JSON instead of logs. Success goes to stdout; progress
+lines go to stderr.
 
 ```jsonc
 // cws release --json      (stdout)
@@ -179,6 +188,8 @@ node --test
 The suite covers JWT signing, config precedence, upload/publish request shapes,
 asynchronous polling, error mapping, the JSON error contract, and real HTTP
 round trips against a local server. No credentials needed.
+
+[skills-cli]: https://github.com/vercel-labs/skills
 
 ## License
 

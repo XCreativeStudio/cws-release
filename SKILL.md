@@ -9,23 +9,31 @@ description: Use when uploading or publishing a Chrome extension to the Chrome W
 v2. It authenticates with a Google Cloud service account, uploads a zip,
 submits it for review, and reports status.
 
-## Getting the CLI into the repository
-
-Nothing is installed next to this file: GitHub is the source. Use whichever
-form is already available, from the repository root:
+## How this skill was installed
 
 ```sh
-npx cws-release <command>              # installed as a dev dependency, or fetched
+npx skills add XCreativeStudio/cws-release   # installs this skill into .agents/skills/
+```
+
+That command copies the whole repository, so `<skill-dir>/cws.mjs` — a working
+CLI — is already next to this file. Prefer it: no network, no version drift.
+The repository also has `npx cws-release init`, which writes the skill for
+projects that would rather not clone the repository.
+
+## Running the CLI
+
+From the repository root, use whichever form is available:
+
+```sh
+node <skill-dir>/cws.mjs <command>     # this install: self-contained, no network
+npx cws-release <command>              # dev dependency, or fetched from npm
 npm run cws <command>                  # if package.json has "scripts": { "cws": "cws" }
-node <skill-dir>/cws.mjs <command>     # this clone, no network
 ```
 
 The package name comes first and the command second — **no `--` separator**,
 which the CLI would reject as an unknown option. Both npm forms run with the
-repository root as cwd, so `.cws.json` resolves correctly. Run `cws init` once
-per repository: it writes the `.cws.json` template and copies this skill into
-`.agents/skills/` when missing. Never run `npx cws-publish` — that npm name is
-an unrelated project.
+repository root as cwd, so `.cws.json` resolves correctly. Never run
+`npx cws-publish` — that npm name is an unrelated project.
 
 A clone whose `cws.mjs --help` shows no `init` line predates `init`; run it with
 the npx form above.
