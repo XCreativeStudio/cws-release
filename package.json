@@ -1,0 +1,16 @@
+{
+  "name": "cws-publish",
+  "version": "0.1.0",
+  "description": "Zero-dependency CLI for the Chrome Web Store API v2: upload, publish and check extension status with a service account.",
+  "type": "module",
+  "bin": { "cws": "./cws.mjs" },
+  "exports": { ".": "./src/index.mjs" },
+  "files": ["cws.mjs", "src", "SKILL.md", "README.md"],
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "test": "node --test"
+  },
+  "keywords": ["chrome-web-store", "chrome-extension", "publish", "cli", "devtools"],
+  "license": "MIT",
+  "repository": { "type": "git", "url": "git+https://github.com/niexia/cws-publish.git" }
+}
