@@ -19,9 +19,109 @@ npx cws-release check      # 三秒内验证凭据可用
 npx cws-release release    # 上传 → 提交审核 → 打印状态
 ```
 
-前置条件（`check` 会告诉你还差什么）：条目已在商店中存在、发布者已开启两步验证、
-服务账号已加入[开发者后台](https://chrome.google.com/webstore/devconsole)的
-**Account** 页。API 无法创建新条目——首次上传和商店信息页需手动完成。
+上面的命令都要先完成[一次性配置](#一次性配置)才能用：启用 API、拿到服务账号密钥、
+把该账号加入发布者、并在 `.cws.json` 里填好两个标识符。缺哪一块 `check` 就报哪一块。
+这件事大约十分钟，不必每次发版重复。
+
+API 无法创建新条目——首次上传和商店信息、隐私、可见性页都需手动完成。
+
+## 一次性配置
+
+每个**发布者账号**做一次，不是每个扩展做一次。有四处状态必须一致：API 已启用、
+密钥、后台里的服务账号条目、`.cws.json`。任一处不一致都会返回
+`PUBLISHER_FORBIDDEN`（HTTP 403），即使密钥本身完全正确。**同一个症状，四种可能的
+原因**——按下面的顺序走，第一个失败就会告诉你缺的是哪一块。
+
+**1. 在 Google Cloud 项目里启用 Chrome Web Store API：**
+
+<https://console.cloud.google.com/apis/library/chromewebstore.googleapis.com>
+
+点 **Enable**。项目里没启用这个 API 时，请求是在调用阶段被拒的，而不是在认证阶段
+——它看起来像权限问题，其实不是。点之前先在控制台顶部的项目选择器里选对项目。
+
+![Google Cloud 里 Chrome Web Store API 的产品页，以及启用按钮](docs/assets/enable-api.webp)
+
+*产品页上的**启用**按钮。菜单文字会跟随控制台语言，谷歌也会不时调整页面布局；如果
+界面和这里不同，就找 API 名字和一个启用控件。*
+
+**2. 创建服务账号，不授予任何 IAM 角色：**
+
+<https://console.cloud.google.com/iam-admin/serviceaccounts/create>
+
+起个好认的名字（如 `cws-release`），然后 **Create and continue** → **Continue**
+→ **Done**。不要授予角色：权限来自第 4 步，不是 IAM。
+
+**3. 创建并下载 JSON 密钥。** 打开该账号 → **Keys** → **Add key** →
+**Create new key** → **JSON**。先把它移出 `~/Downloads` 并收紧权限，再干别的
+——见[密钥保护](#密钥保护)：
+
+```sh
+mkdir -p ~/.config/cws
+mv ~/Downloads/<project>-<hex>.json ~/.config/cws/service-account.json
+chmod 700 ~/.config/cws
+chmod 600 ~/.config/cws/service-account.json
+```
+
+**4. 在开发者后台授权这个服务账号——真正授予权限的是这一步。** 跳过它，任何条目
+（真的还是编的）都会返回 `PUBLISHER_FORBIDDEN`：
+
+<https://chrome.google.com/webstore/devconsole>
+
+从侧边栏进入 **Settings** 页。服务账号的填写框在 **Management** 区块里——**不是**
+侧边栏 **Account → Profile** 那一组（那里是显示名、联系邮箱、trader 声明和地址）。
+粘贴 Google Cloud 控制台里显示的 `…@….iam.gserviceaccount.com` 邮箱并保存；随后它
+会出现在表格中，带当天的加入日期。一个发布者只接受**一个**服务账号，且发布者账号
+必须已开启两步验证。
+
+![后台 Settings 页，Management 区块里的 Service account 表格](docs/assets/service-account.webp)
+
+***Service account** 表格位于 Settings 页的 **Management** 区块。表中那一行就是该账号，
+以邮箱为标识，并带加入日期。谷歌的界面文字可能变，认准区块名而不是某一行的样式。*
+
+**5. 把两个标识符填进 `.cws.json`。** 两者都在 **Settings** 页：
+
+- **Publisher ID** —— Account 组 Profile 区里的一个字段；也出现在该页 URL 的
+  `/webstore/devconsole/<publisherId>/settings` 中。
+- **Item ID** —— 32 位扩展 ID，来自后台里该条目的 URL，或 `chrome://extensions`。
+
+这些是按发布者区分的值：填你自己的，不要照抄别人项目里的。标识符可以安全提交，
+密钥不行。
+
+![Settings 页 Profile 区的 Publisher ID 字段](docs/assets/publisher-id.webp)
+
+***Publisher ID** 是 **Profile** 区里的那个短字段，在显示名和联系邮箱旁边——不在上面
+的 **Management** 区块里。图里它做了部分打码；你自己的是一串形如
+`7c6b…-…-…-…-…` 的 UUID。*
+
+**6. 让 CLI 找到密钥** —— 写在你要执行发布的 shell 里，或作为 CI 密钥：
+
+```sh
+export CWS_SERVICE_ACCOUNT_FILE="$HOME/.config/cws/service-account.json"
+```
+
+然后 `npx cws-release check`。它会换取令牌并调用 `fetchStatus`，所以此时若仍返回
+`PUBLISHER_FORBIDDEN`，问题在第 4 步或第 5 步，不在密钥。
+
+一次性运行也可以完全不用密钥，改用 `CWS_ACCESS_TOKEN`
+（`gcloud auth print-access-token --scopes=https://www.googleapis.com/auth/chromewebstore`），
+它约一小时后过期。
+
+## 密钥保护
+
+服务账号密钥是该发布者下所有条目的长期凭据。把它当**一个秘密**对待，而不是配置：
+
+- **不要放进仓库。** 放 `~/.config/cws/` 或 CI 密钥变量——绝不放进会被提交的
+  `.cws.json`，也绝不粘贴到 issue 或对话里。对话需要"报"密钥时，报它的**路径**和
+  账号邮箱即可，两者都不是秘密。
+- **目录 `700`、文件 `600`**（即第 3 步的 `chmod`）。谷歌刚把它下载下来就立刻移出
+  `~/Downloads`：下载目录会被其他工具同步、索引和扫描。
+- **不要在它周围 `set -x`**，也不要给导出它的脚本加 `--verbose`。CLI 从不打印密钥，
+  你的 shell 也不该。
+- **丢了或泄漏了？** 去 Google Cloud 删掉该密钥（**Keys** → 删除），新建一个，
+  再把 `CWS_SERVICE_ACCOUNT_FILE` 指向新文件。后台的那条记录绑定的是账号**邮箱**，
+  邮箱不变，所以第 4 步不用重做。
+- 作为兜底，每个扩展仓库的 `.gitignore` 可以加一行 `service-account*.json`。兜底不等于
+  方案——这个文件本来就不该出现在工作树里。
 
 ## 为什么用它
 
@@ -60,8 +160,10 @@ npx cws-release release    # 上传 → 提交审核 → 打印状态
 }
 ```
 
-`itemId` 是 32 位的扩展 ID；`zip` 可以是单个 `*`/`?` 通配符，因为构建产物通常带版本号。
-让 CLI 找到密钥：
+`publisherId` 和 `itemId` 来自后台的 **Settings** 页（[第 5 步](#一次性配置)）；
+`itemId` 是 32 位扩展 ID。`zip` 可以是单个 `*`/`?` 通配符，因为构建产物通常带版本号。
+
+密钥单独通过环境变量指向：
 
 ```sh
 export CWS_SERVICE_ACCOUNT_FILE="$HOME/.config/cws/service-account.json"   # 本地
@@ -77,7 +179,7 @@ export CWS_ACCESS_TOKEN="$(gcloud auth print-access-token \
 
 | 命令 | 作用 |
 | --- | --- |
-| `cws init` | 在当前仓库写入 `.cws.json` 模板和 agent skill |
+| `cws init` | 在当前仓库写入 `.cws.json` 模板和 agent skill；不加 `--force` 时不动已存在的文件 |
 | `cws check` | 换取令牌并调用 `fetchStatus`；区分"密钥已配置"和"密钥可用" |
 | `cws upload [zip]` | 上传包，然后等待异步处理完成 |
 | `cws publish` | 把已上传的包提交审核 |
@@ -116,7 +218,7 @@ npx skills add XCreativeStudio/cws-release
 ```sh
 cws:json {"ok":false,"error":{"code":"PUBLISHER_FORBIDDEN","status":403,
   "reason":"PERMISSION_DENIED","message":"HTTP 403: PERMISSION_DENIED: …",
-  "hint":"Add the service-account email under Account in the Developer Dashboard, and check publisherId in .cws.json."}}
+  "hint":"Add the service-account email in the Developer Dashboard under Settings, in the Management section, then check publisherId in .cws.json."}}
 ```
 
 用 `sed -n 's/^cws:json //p'` 提取，然后对 `error.code` 分支——它的含义永不改变。
@@ -125,12 +227,50 @@ cws:json {"ok":false,"error":{"code":"PUBLISHER_FORBIDDEN","status":403,
 | `code` | 通常的修复方式 |
 | --- | --- |
 | `NO_CREDENTIALS` | 设置 `CWS_SERVICE_ACCOUNT_FILE` 或 `CWS_ACCESS_TOKEN` |
-| `PUBLISHER_FORBIDDEN` | 在后台加入服务账号；检查 `publisherId` |
+| `CREDENTIALS_UNREADABLE` | 密钥文件不存在或不是合法 JSON——多半是 `private_key` 经 shell 或 CI 变量传递时丢了换行 |
+| `AUTH_FAILED` | 重新换取令牌；令牌约一小时有效期，连续两次失败说明密钥本身有问题 |
+| `PUBLISHER_FORBIDDEN` | 账号没在后台 **Settings** 页加入，或 `publisherId` 不对。这个 403 也会掩盖"API 未启用"，所以按[第 1–5 步](#一次性配置)顺序排查 |
 | `UPLOAD_REJECTED` | 把 manifest 版本号提高到已发布版本之上 |
 
 全部 14 个错误码的完整含义与修复方式见 [docs/errors.md](docs/errors.md)。退出码对
 shell 保持粗粒度——`0` 成功、`1` 失败、`2` 用法错误——`data` 里的字段是未经改动的
 原始 API 响应。
+
+### npm 不可达时
+
+不是每个环境都能从 npm 安装：有些助手只读 skill 目录，隔离的 CI 跑者也可能访问不了
+registry。用 `git clone` 或 `npx cws-release init` 都能把同样两个文件放到同一位置，
+之后无需安装即可运行 CLI：
+
+```sh
+git clone --depth 1 https://github.com/XCreativeStudio/cws-release.git \
+  .agents/skills/chrome-web-store-publish
+```
+
+全部安装方式的对比见 [INSTALL.md](INSTALL.md)。skill 只是便利——真正的契约是 CLI 和
+[一次性配置](#一次性配置)，两者在完全没有助手的终端里同样可用。
+
+### 一次完整运行
+
+把一个 MV3 扩展（构建产物为 `.output/<name>-<version>-chrome.zip`）发布到已拥有该条目
+的发布者：
+
+```sh
+cd my-extension
+npx cws-release init                       # 生成 .cws.json 和 skill
+# 从后台 Settings 页填入 publisherId 和 itemId
+export CWS_SERVICE_ACCOUNT_FILE="$HOME/.config/cws/service-account.json"
+
+npx cws-release check                      # 凭据与商店权限，约 3 秒
+npx cws-release upload                     # 通配符匹配唯一的 zip，并等待处理完成
+npx cws-release publish --staged            # 提交审核，通过后再手动上线
+npx cws-release status                     # 当前线上版本与审核中的版本
+```
+
+`--staged`（`STAGED_PUBLISH`）适合需要盯着的发版：审核通过后再"上线"是你的明确动作。
+`--live`（`DEFAULT_PUBLISH`）则在审核通过后立即上线。条目的首次发版、以及任何改动权限
+的版本，都用 `--staged`。CLI 从不声称某个版本已上线——`cws status` 去读商店，由商店
+自己说。
 
 ## CI
 

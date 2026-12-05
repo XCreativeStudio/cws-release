@@ -23,7 +23,7 @@ cws release --json 2>err.log || sed -n 's/^cws:json //p' err.log | jq -r .error.
 | `NO_CREDENTIALS` | No key or token configured | Set `CWS_SERVICE_ACCOUNT_FILE` or `CWS_ACCESS_TOKEN` |
 | `CREDENTIALS_UNREADABLE` | Key file missing, or not valid JSON | Paste the whole key file; a `private_key` through a shell or CI variable usually loses its newlines |
 | `AUTH_FAILED` | Google rejected the credentials (HTTP 401) | Access tokens last about an hour; re-run the token exchange. Twice in a row means the key is wrong |
-| `PUBLISHER_FORBIDDEN` | Account not authorized for this item (HTTP 403) | Add the service-account email under **Account** in the Developer Dashboard; check `publisherId` |
+| `PUBLISHER_FORBIDDEN` | Account not authorized for this item (HTTP 403) | Add the service-account email in the Developer Dashboard under **Settings → Management**; check `publisherId`. A disabled Chrome Web Store API also surfaces as this 403 |
 | `ITEM_NOT_FOUND` | Wrong `itemId`/`publisherId`, or no such item (HTTP 404) | Fix `.cws.json`; the item must exist in the store |
 | `ITEM_STATE_CONFLICT` | The item's state blocks this request (HTTP 409 / `FAILED_PRECONDITION`) | Run `cws status` and act on the state it prints |
 | `RATE_LIMITED` | The store throttled the call (HTTP 429) | Back off, then retry once |

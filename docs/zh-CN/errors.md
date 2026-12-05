@@ -27,7 +27,7 @@ cws release --json 2>err.log || sed -n 's/^cws:json //p' err.log | jq -r .error.
 | `NO_CREDENTIALS` | 未配置密钥或令牌 | 设置 `CWS_SERVICE_ACCOUNT_FILE` 或 `CWS_ACCESS_TOKEN` |
 | `CREDENTIALS_UNREADABLE` | 密钥文件缺失，或不是合法 JSON | 粘贴完整密钥文件；经 shell 或 CI 变量传递的 `private_key` 通常会丢失换行 |
 | `AUTH_FAILED` | Google 拒绝了凭据（HTTP 401） | 访问令牌约 1 小时过期，重新换取一次。连续两次失败说明密钥本身有问题 |
-| `PUBLISHER_FORBIDDEN` | 账号对该条目无权限（HTTP 403） | 在开发者后台 **Account** 页加入服务账号邮箱；检查 `publisherId` |
+| `PUBLISHER_FORBIDDEN` | 账号对该条目无权限（HTTP 403） | 在开发者后台 **Settings → Management** 区块加入服务账号邮箱；检查 `publisherId`。未启用 Chrome Web Store API 也会表现为这个 403 |
 | `ITEM_NOT_FOUND` | `itemId`/`publisherId` 错误，或条目不存在（HTTP 404） | 修正 `.cws.json`；条目必须已在商店中存在 |
 | `ITEM_STATE_CONFLICT` | 条目状态阻止了本次请求（HTTP 409 / `FAILED_PRECONDITION`） | 运行 `cws status`，按它打印的状态处理 |
 | `RATE_LIMITED` | 商店限流（HTTP 429） | 退避后重试一次 |

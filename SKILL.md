@@ -45,26 +45,47 @@ the npx form above.
   [Developer Dashboard](https://chrome.google.com/webstore/devconsole). The API
   cannot create items.
 - The publisher account has 2-step verification enabled.
-- A service account has been added once under **Account** in the dashboard.
-  Only one service account can be added per publisher; the same key works for
-  every item under that publisher.
+- A service account has been added once on the dashboard's **Settings** page,
+  which is what actually grants access. Only one service account can be added
+  per publisher; the same key works for every item under that publisher.
 - The manifest version is strictly greater than the published one.
 
 ## One-time setup
 
-1. Google Cloud Console: create/select a project and enable **Chrome Web Store API**.
-2. Create a service account (no IAM roles needed) and download a JSON key.
-3. Developer Dashboard → **Account** → add the service-account email.
-4. Copy the **Publisher ID** (Publisher → Settings) and the **item ID**
-   (the 32-character extension ID).
+Per publisher account, not per extension. Four pieces of state must agree, and
+any mismatch returns `PUBLISHER_FORBIDDEN` (HTTP 403) even with a valid key.
 
-Keep the key outside the repository, for example `~/.config/cws/service-account.json` (mode 600):
+1. **Enable the API.** In the Google Cloud project:
+   <https://console.cloud.google.com/apis/library/chromewebstore.googleapis.com>
+   Disabled here, calls fail at the API, not at authentication.
+2. **Create a service account** with no IAM roles, then **Keys → Add key → JSON**.
+3. **Authorize it in the dashboard,** under **Settings → Management** — *not*
+   under **Account → Profile**, which holds the display name and contact email.
+   Paste the `<name>@<project>.iam.gserviceaccount.com` email. This is the step
+   that grants access; skip it and every item returns 403.
+4. **Read both identifiers** on the same **Settings** page: the **Publisher ID**
+   (a field under Profile, also in the URL as
+   `/webstore/devconsole/<publisherId>/settings`) and the **item ID** (the
+   32-character extension ID). They are per-publisher — never copy another
+   project's values.
+
+Keep the key outside the repository, for example `~/.config/cws/service-account.json` (mode 600),
 
 ```sh
 export CWS_SERVICE_ACCOUNT_FILE="$HOME/.config/cws/service-account.json"
 ```
 
 In CI, put the whole JSON in a secret and export it as `CWS_SERVICE_ACCOUNT`.
+
+**Key handling.** The key is a long-lived credential for every item under the
+publisher. Keep it at `~/.config/cws/` with directory `700` and file `600`, out
+of the repository and out of `.cws.json`. Never print it, never echo it, never
+put it in a command line that lands in shell history, and never add `set -x` to
+a script that exports it. If a task needs to *report* on the key, report its
+path and the account email — neither is a secret. If it may have been exposed:
+delete the key in Google Cloud (**Keys** → delete), create a new one, and point
+`CWS_SERVICE_ACCOUNT_FILE` at it; the dashboard entry is keyed by email and
+needs no change.
 
 ## Repository config
 
@@ -114,7 +135,7 @@ Branch on `error.code`, never on the message text:
 | `NO_CREDENTIALS` | No key or token in the environment | Ask the user for `CWS_SERVICE_ACCOUNT_FILE`; do not retry |
 | `CREDENTIALS_UNREADABLE` | Key file missing or malformed | Ask for the whole key file; newlines are often lost |
 | `AUTH_FAILED` | Google rejected the token | Re-run the token exchange once; two failures means the key is wrong |
-| `PUBLISHER_FORBIDDEN` | Account not authorized | The user must add the service account in the dashboard |
+| `PUBLISHER_FORBIDDEN` | Account not authorized | The user must add the service account under **Settings → Management**; check `publisherId` |
 | `ITEM_NOT_FOUND` | Wrong `itemId`/`publisherId` | Fix `.cws.json`; do not retry |
 | `ITEM_STATE_CONFLICT` | State blocks this | Run `cws status`, report the state |
 | `RATE_LIMITED` | Throttled | Back off (seconds to minutes), then retry once |

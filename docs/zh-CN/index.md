@@ -54,7 +54,7 @@ API 无法创建新条目：首次上传、商店信息、隐私问卷和可见�
 $ cws release --json 2>err.log
 cws:json {"ok":false,"error":{"code":"PUBLISHER_FORBIDDEN","status":403,
   "reason":"PERMISSION_DENIED","message":"HTTP 403: …",
-  "hint":"Add the service-account email under Account in the Developer Dashboard, and check publisherId in .cws.json."}}
+  "hint":"Add the service-account email in the Developer Dashboard under Settings, in the Management section, then check publisherId in .cws.json."}}
 ```
 
 **不只是 CLI，还有 skill。** [`SKILL.md`](https://github.com/XCreativeStudio/cws-release/blob/main/SKILL.md)
@@ -89,9 +89,37 @@ export CWS_SERVICE_ACCOUNT_FILE="$HOME/.config/cws/service-account.json"   # 本
 export CWS_SERVICE_ACCOUNT="$(cat key.json)"                               # CI 密钥
 ```
 
-完整配置：在 Google Cloud 启用 **Chrome Web Store API**，创建服务账号，下载 JSON 密钥，
-然后在[开发者后台](https://chrome.google.com/webstore/devconsole)的 **Account** 页加入
-服务账号邮箱。发布者账号需要开启两步验证。
+### 一次性配置
+
+每个发布者账号做一次，不是每个扩展做一次。有四处状态必须一致，任一处不一致都表现为
+同一个 `PUBLISHER_FORBIDDEN`（403）——所以按顺序排查：
+
+1. **在 Google Cloud 项目里启用 Chrome Web Store API**：
+   <https://console.cloud.google.com/apis/library/chromewebstore.googleapis.com>。
+   先选对项目；没启用时请求是在调用阶段失败，而不是认证阶段。
+
+   ![Chrome Web Store API 产品页与启用按钮](../assets/enable-api.webp)
+
+2. **创建服务账号**，不授予 IAM 角色，然后 **Keys → Add key → JSON**。密钥放在仓库
+   之外：`~/.config/cws/`，目录 `700`、文件 `600`。
+
+3. **在[开发者后台][dashboard]授权它**，位置是 **Settings → Management** 区块（不是
+   **Account → Profile**，那里只有显示名和联系邮箱）。粘贴
+   `…@….iam.gserviceaccount.com` 邮箱。真正授予权限的是这一步。
+
+   ![Settings 页 Management 区块里的 Service account 表格](../assets/service-account.webp)
+
+4. **从同一个 Settings 页取两个标识符**——Profile 区的 **Publisher ID**，以及 32 位
+   的 **item ID**。它们按发布者区分，不要复用别人项目的值。
+
+   ![Settings 页 Profile 区的 Publisher ID 字段](../assets/publisher-id.webp)
+
+发布者账号需要开启两步验证，且一个发布者只接受一个服务账号。密钥是该发布者下所有条目
+的长期凭据：不要提交、不要放进 `.cws.json`；若有泄漏，去 Google Cloud 删除并新建一个
+——后台那条记录绑定的是邮箱，不用改。
+
+菜单文字会跟随控制台语言，谷歌也会不时调整这些页面；如果布局对不上，就认 API 名字、
+**Management** 区块和 **Profile** 字段，而不是具体的像素位置。
 
 ## 配合 AI 助手使用
 
@@ -128,7 +156,7 @@ node .agents/skills/chrome-web-store-publish/cws.mjs check
 ```sh
 cws:json {"ok":false,"error":{"code":"PUBLISHER_FORBIDDEN","status":403,
   "reason":"PERMISSION_DENIED","message":"HTTP 403: …",
-  "hint":"Add the service-account email under Account in the Developer Dashboard, and check publisherId in .cws.json."}}
+  "hint":"Add the service-account email in the Developer Dashboard under Settings, in the Management section, then check publisherId in .cws.json."}}
 ```
 
 助手用 `sed -n 's/^cws:json //p'` 提取，然后对 `error.code` 分支——它的含义永不改变：
@@ -194,6 +222,7 @@ v2 API 提供的能力多于本 CLI 调用的。未实现：`fetchReviews`、`ge
 - [Chrome Web Store API v2 文档](https://developer.chrome.com/docs/webstore/api)
 
 [skills-cli]: https://github.com/vercel-labs/skills
+[dashboard]: https://chrome.google.com/webstore/devconsole
 
 > **API 版本。** 本项目只使用 Chrome Web Store API v2
 > （`chromewebstore.googleapis.com/v2`），即当前版本。如果你在评估更早的工具，

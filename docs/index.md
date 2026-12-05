@@ -59,7 +59,7 @@ answers in JSON with stable error codes — see [Using it with an AI agent](#usi
 $ cws release --json 2>err.log
 cws:json {"ok":false,"error":{"code":"PUBLISHER_FORBIDDEN","status":403,
   "reason":"PERMISSION_DENIED","message":"HTTP 403: …",
-  "hint":"Add the service-account email under Account in the Developer Dashboard, and check publisherId in .cws.json."}}
+  "hint":"Add the service-account email in the Developer Dashboard under Settings, in the Management section, then check publisherId in .cws.json."}}
 ```
 
 **A skill, not just a CLI.** [`SKILL.md`][skill] ships the procedure and the
@@ -95,10 +95,45 @@ export CWS_SERVICE_ACCOUNT_FILE="$HOME/.config/cws/service-account.json"   # loc
 export CWS_SERVICE_ACCOUNT="$(cat key.json)"                               # CI secret
 ```
 
-Setup, in full: enable **Chrome Web Store API** in Google Cloud, create a
-service account, download its JSON key, then add the service-account email under
-**Account** in the [Developer Dashboard][dashboard]. The publisher account needs
-2FA.
+### One-time setup
+
+Once per publisher account, not per extension. Four pieces of state must line
+up, and any mismatch shows up as the same `PUBLISHER_FORBIDDEN` (403) — so work
+through them in this order:
+
+1. **Enable the Chrome Web Store API** in a Google Cloud project:
+   <https://console.cloud.google.com/apis/library/chromewebstore.googleapis.com>.
+   Select the project first; disabled, calls fail at the API rather than at
+   authentication.
+
+   ![The Chrome Web Store API product page with its Enable button](assets/enable-api.webp)
+
+2. **Create a service account** with no IAM roles, then **Keys → Add key →
+   JSON**. Keep it outside the repository: `~/.config/cws/`, directory `700`,
+   file `600`.
+
+3. **Authorize it in the [Developer Dashboard][dashboard]**, under **Settings →
+   Management** (not **Account → Profile**, which holds the display name and
+   contact email). Paste the `…@….iam.gserviceaccount.com` email. This is the
+   step that grants access.
+
+   ![The Settings page with the Service account table in the Management section](assets/service-account.webp)
+
+4. **Copy both identifiers** from the same **Settings** page — the **Publisher
+   ID** under Profile, and the 32-character **item ID**. They are per-publisher;
+   never reuse another project's values.
+
+   ![The Settings page showing the Publisher ID field under Profile](assets/publisher-id.webp)
+
+The publisher account needs 2FA, and one publisher accepts one service account.
+The key is a long-lived credential for every item under the publisher: never
+commit it, never put it in `.cws.json`, and if it may have leaked, delete it in
+Google Cloud and create a new one — the dashboard entry is keyed by email, so it
+needs no change.
+
+Menu labels follow your console language, and Google rearranges these pages
+from time to time; if a layout differs, look for the API name, the **Management**
+block and the **Profile** fields rather than the exact pixel positions.
 
 ## Using it with an AI agent
 
@@ -140,7 +175,7 @@ the progress text:
 ```sh
 cws:json {"ok":false,"error":{"code":"PUBLISHER_FORBIDDEN","status":403,
   "reason":"PERMISSION_DENIED","message":"HTTP 403: …",
-  "hint":"Add the service-account email under Account in the Developer Dashboard, and check publisherId in .cws.json."}}
+  "hint":"Add the service-account email in the Developer Dashboard under Settings, in the Management section, then check publisherId in .cws.json."}}
 ```
 
 The agent extracts it with `sed -n 's/^cws:json //p'` and branches on
