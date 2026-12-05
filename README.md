@@ -24,29 +24,33 @@ holds the procedure, the guardrails and the CLI together.
 
 ## Install
 
-Two ways, same CLI. **npx** — nothing to install:
+**Several extensions? A dev dependency, one pin per repo** (recommended):
 
 ```sh
-npx -y cws-release -- cws init      # once; on npm
-npx -y cws-release -- cws release   # every release; on npm
+npm i -D cws-release
+npm pkg set scripts.cws=cws
+npm run cws init        # once per repo
+npm run cws release     # every release
 ```
 
-**Install** — a permanent `cws` command, for regular publishers and CI:
+Each repository pins its own version in `package.json` and the lockfile, so
+upgrading one extension never changes another, and CI installs exactly what
+you tested.
+
+**One extension, or just trying it?** A global command or npx:
 
 ```sh
-npm i -g cws-release
-cws release
+npm i -g cws-release && cws release   # a permanent cws command
+npx -y cws-release -- cws release     # nothing saved, always latest
 ```
 
-Until `cws-release` is on npm, use the GitHub specifier instead:
-`npx -y --package=github:XCreativeStudio/cws-release -- cws release` /
-`npm i -g github:XCreativeStudio/cws-release`.
+A global install pins nothing — every project on that machine shares one
+version. [INSTALL.md](INSTALL.md) compares all four options in a table.
 
 Run `init` once in each extension repository: it writes a `.cws.json` template
 and copies the agent skill into `.agents/skills/chrome-web-store-publish/`.
 Installing into an agent instead? Clone the repo into that skill directory and
-the agent follows [SKILL.md](SKILL.md) — that is option C in
-[INSTALL.md](INSTALL.md).
+the agent follows [SKILL.md](SKILL.md); [INSTALL.md](INSTALL.md) covers that path.
 
 The npm package is **`cws-release`** (not `cws-publish` — that name belongs to an
 unrelated project). No build step, no `npm install` inside this repository.

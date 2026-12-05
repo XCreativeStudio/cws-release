@@ -1,17 +1,51 @@
 # Install
 
-Two ways, one trade-off:
+Four options. Pick by **how many extensions you maintain**, not by taste:
 
-| | Way | What you run | When |
-| --- | --- | --- | --- |
-| **A** | **npx** — no install | `npx -y cws-release -- cws release` | Try it, or one-off releases from a terminal or CI |
-| **B** | **Install** — a permanent `cws` command | `npm i -g cws-release`, then `cws release` | You publish regularly; nothing to re-type |
+| | Option | What you run | Version lives in | Best for |
+| --- | --- | --- | --- | --- |
+| A | npx, nothing saved | `npx -y cws-release -- cws release` | nowhere (latest each run) | Trying it out, a one-off hotfix |
+| **B** | **dev dependency (recommended)** | `npm i -D cws-release`, then `npm run cws release` | `package.json` + lockfile, per repo | **Several extensions** |
+| C | global | `npm i -g cws-release`, then `cws release` | your machine | One extension, or a throwaway VM |
+| D | GitHub Action | `uses: XCreativeStudio/cws-release@v1` | the `@v1` tag | Release pipelines |
 
-Both handle the same repository config. If an agent maintains the release
-flow, **B** costs one more step and removes a long command from every run
-afterwards.
+Every option reads the same `.cws.json` from the repository, so switching
+between them later changes nothing else.
 
-## A. npx — nothing to install
+## Option B in detail: a dev dependency, for several extensions
+
+```sh
+npm i -D cws-release      # in each extension repository
+npm pkg set scripts.cws=cws
+npm run cws init          # once per repo
+npm run cws release       # every release
+```
+
+Why this scales to many repositories, while `-g` does not:
+
+- **Each repo pins its own version.** Two extensions can sit on different
+  CLI versions at the same time; upgrading one is a one-line diff in *that*
+  repo, reviewable like any dependency bump.
+- **CI and teammates get the same binary.** The lockfile travels with the
+  code, so `npm ci && npm run cws release` behaves identically everywhere.
+  A global install pins nothing: today's latest is tomorrow's surprise.
+- **`npm run cws` always finds it**, and works from any subdirectory, because
+  npm puts `node_modules/.bin` on `PATH` for scripts.
+- **`npx cws-release`** in a repo that has it installed uses the *local*
+  copy, so even ad-hoc commands respect the pin.
+
+Cost: `node_modules` gains one package (it has no dependencies of its own).
+
+Use `-g` only when the machine is not the project — a scratch VM, a shell
+where you publish once. For a laptop that builds several extensions, `-g`
+quietly couples every project to one version.
+
+Keep it in `devDependencies`: this is a **publishing tool, not a runtime
+dependency** of the extension. The CLI uploads a zip your build already
+produced and never packages anything itself, so it has no effect on the
+extension's contents.
+
+## Option A: npx — nothing to install
 
 ```sh
 npx -y cws-release -- cws init      # once
@@ -33,7 +67,7 @@ still works if you prefer a script alias:
 { "scripts": { "cws": "npx -y cws-release -- cws" } }
 ```
 
-## B. Install — a `cws` command
+## Option C: install — a `cws` command
 
 Once per machine, for every extension repository:
 
@@ -54,7 +88,7 @@ npm install --no-save --no-audit --no-fund cws-release
 npm run cws release
 ```
 
-## CI / as a GitHub Action
+## Option D: a GitHub Action
 
 ```yaml
 - uses: XCreativeStudio/cws-release@v1
@@ -67,7 +101,7 @@ npm run cws release
 The action needs Node ≥ 22 on the runner (`actions/setup-node`), installs `cws`
 and returns the JSON envelope as `result` plus the failure `code`.
 
-## C. For an agent
+## For an agent
 
 Some agents only read a skill directory; they cannot run a command first to
 discover one. Give them the skill and let the procedure carry the install
