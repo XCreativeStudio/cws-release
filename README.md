@@ -146,6 +146,28 @@ raw API responses, unchanged.
 
 ## CI
 
+As a GitHub Action (no install step, `result` and `code` as outputs):
+
+```yaml
+- uses: actions/checkout@v4
+- uses: actions/setup-node@v4
+  with:
+    node-version: 22          # the CLI needs Node ≥ 22; the action checks this
+- uses: niexia/cws-publish@v1
+  with:
+    command: release
+    zip: .output/*-chrome.zip
+  env:
+    CWS_SERVICE_ACCOUNT: ${{ secrets.CWS_SERVICE_ACCOUNT }}
+```
+
+Inputs: `command` (`release`, `upload`, `publish`, `status`, `check`, `cancel`),
+`zip`, `staged`, `block_on_warnings`, `timeout`, `json`, `cli_version`.
+Credentials are **not** inputs — put them in the step `env`, so they never show
+up in the action's resolved inputs.
+
+As a plain command, on any CI:
+
 ```yaml
 - run: npx -y --package=github:niexia/cws-publish -- cws release
   env:

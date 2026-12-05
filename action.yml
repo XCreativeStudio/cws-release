@@ -1,0 +1,138 @@
+name: 'Publish Chrome extension to Chrome Web Store'
+description: 'Upload and publish a Chrome extension with the Chrome Web Store API v2, using a service account.'
+author: 'niexia'
+branding:
+  icon: 'upload-cloud'
+  color: 'green'
+
+inputs:
+  command:
+    description: 'CLI command to run: release, upload, publish, status, check, cancel.'
+    required: false
+    default: 'release'
+  zip:
+    description: 'Path to the extension .zip file, or a single * / ? glob. Defaults to .cws.json "zip".'
+    required: false
+  staged:
+    description: 'Publish with STAGED_PUBLISH (approved now, deployed when you decide).'
+    required: false
+    default: 'false'
+  block_on_warnings:
+    description: 'Fail the publish request when the store reports validation warnings.'
+    required: false
+    default: 'false'
+  timeout:
+    description: 'Upload polling timeout in milliseconds.'
+    required: false
+    default: '180000'
+  cli_version:
+    description: 'Version of cwspublish to install from npm, or a git ref. Empty means the latest npm release.'
+    required: false
+    default: ''
+  json:
+    description: 'Pass --json and give the structured result as an output.'
+    required: false
+    default: 'true'
+
+# Credentials are read from the environment, never from inputs, so they cannot
+# be logged as part of the action's resolved inputs:
+#   CWS_SERVICE_ACCOUNT      the service-account key JSON (recommended secret)
+#   CWS_SERVICE_ACCOUNT_FILE path to a key file instead
+#   CWS_ACCESS_TOKEN         an existing token instead
+# Identifier overrides: CWS_PUBLISHER_ID, CWS_ITEM_ID, CWS_ZIP, CWS_PUBLISH_TYPE.
+
+outputs:
+  result:
+    description: 'The { ok, command, data } JSON envelope of the run.'
+    value: ${{ steps.run.outputs.result }}
+  code:
+    description: 'error.code when the run failed, empty on success.'
+    value: ${{ steps.run.outputs.code }}
+
+runs:
+  using: 'composite'
+  steps:
+    - name: Check the Node version
+      shell: bash
+      run: |
+        if ! command -v node >/dev/null 2>&1; then
+          echo "::error::Node is not installed. Add actions/setup-node with node-version: 22 before this step."
+          exit 1
+        fi
+        major=$(node -p 'process.versions.node.split(".")[0]')
+        if [ "$major" -lt 22 ]; then
+          echo "::error::Node $(node -v) is too old; this CLI needs Node 22 or newer. Set node-version: 22 in actions/setup-node."
+          exit 1
+        fi
+
+    - name: Install cws
+      shell: bash
+      env:
+        CLI_VERSION: ${{ inputs.cli_version }}
+      run: |
+        npm config set cache "$RUNNER_TEMP/npm-cache" --global-conf >/dev/null 2>&1 || true
+        if [ -n "$CLI_VERSION" ]; then
+          npm install --global --no-audit --no-fund "cwspublish@$CLI_VERSION"
+        else
+          # The npm name may not be published yet; fall back to the git repository
+          # so the action works today and keeps working afterwards.
+          npm install --global --no-audit --no-fund cwspublish 2>/dev/null \
+            || npm install --global --no-audit --no-fund github:niexia/cws-publish
+        fi
+
+    - name: Run cws
+      id: run
+      shell: bash
+      env:
+        INPUT_COMMAND: ${{ inputs.command }}
+        INPUT_ZIP: ${{ inputs.zip }}
+        INPUT_STAGED: ${{ inputs.staged }}
+        INPUT_BLOCK: ${{ inputs.block_on_warnings }}
+        INPUT_TIMEOUT: ${{ inputs.timeout }}
+        INPUT_JSON: ${{ inputs.json }}
+        ACTION_PATH: ${{ github.action_path }}
+      run: |
+        args=("$INPUT_COMMAND")
+        if [ -n "$INPUT_ZIP" ]; then args+=("$INPUT_ZIP"); fi
+        if [ "$INPUT_STAGED" = "true" ]; then args+=("--staged"); fi
+        if [ "$INPUT_BLOCK" = "true" ]; then args+=("--block-on-warnings"); fi
+        if [ -n "$INPUT_TIMEOUT" ]; then args+=("--timeout" "$INPUT_TIMEOUT"); fi
+
+        json=0
+        if [ "$INPUT_JSON" = "true" ]; then
+          json=1
+          args+=("--json")
+        fi
+
+        err="$RUNNER_TEMP/cws-stderr.txt"
+        if out=$(cws "${args[@]}" 2>"$err"); then
+          if [ "$json" = "1" ]; then
+            echo "$out" > "$RUNNER_TEMP/cws-result.json"
+            echo "result<<CWS_EOF" >> "$GITHUB_OUTPUT"
+            echo "$out" >> "$GITHUB_OUTPUT"
+            echo "CWS_EOF" >> "$GITHUB_OUTPUT"
+          fi
+          cat "$err" >&2 || true
+          echo "cws $INPUT_COMMAND succeeded"
+        else
+          envelope=$(sed -n 's/^cws:json //p' "$err" | tail -1)
+          code=''
+          detail=''
+          hint=''
+          if [ -n "$envelope" ]; then
+            # Parse with node into three single-line files: no eval, no quoting traps.
+            printf '%s' "$envelope" > "$RUNNER_TEMP/cws-envelope.json"
+            node "${ACTION_PATH:-.}/scripts/action-error.mjs" "$RUNNER_TEMP/cws-envelope.json" "$RUNNER_TEMP/cws-error.txt" || true
+            if [ -f "$RUNNER_TEMP/cws-error.txt" ]; then
+              {
+                IFS= read -r code || true
+                IFS= read -r detail || true
+                IFS= read -r hint || true
+              } < "$RUNNER_TEMP/cws-error.txt"
+            fi
+          fi
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          grep -v '^cws:json ' "$err" >&2 || true
+          echo "error: ${detail:-cws $INPUT_COMMAND failed}${hint:+ — $hint}" >&2
+          exit 1
+        fi

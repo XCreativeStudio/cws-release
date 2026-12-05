@@ -135,6 +135,20 @@ JSON; everything else on stderr is progress text.
 
 ## CI (GitHub Actions)
 
+Prefer the Action — it installs the CLI and returns `result` (the JSON
+envelope) and `code` (the error code) as outputs:
+
+```yaml
+- uses: niexia/cws-publish@v1
+  with:
+    command: release
+    zip: .output/*-chrome.zip
+  env:
+    CWS_SERVICE_ACCOUNT: ${{ secrets.CWS_SERVICE_ACCOUNT }}
+```
+
+Or inline, with no extra action:
+
 ```yaml
 - run: npm i -g github:niexia/cws-publish
 - run: cws release

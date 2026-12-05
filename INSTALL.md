@@ -51,6 +51,19 @@ npm install --no-save --no-audit --no-fund github:niexia/cws-publish
 npm run cws release
 ```
 
+## CI / as a GitHub Action
+
+```yaml
+- uses: niexia/cws-publish@v1
+  with:
+    command: release
+  env:
+    CWS_SERVICE_ACCOUNT: ${{ secrets.CWS_SERVICE_ACCOUNT }}
+```
+
+The action needs Node ≥ 22 on the runner (`actions/setup-node`), installs `cws`
+and returns the JSON envelope as `result` plus the failure `code`.
+
 ## C. For an agent
 
 Some agents only read a skill directory; they cannot run a command first to
