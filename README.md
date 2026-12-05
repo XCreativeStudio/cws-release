@@ -3,12 +3,6 @@
 Upload and publish Chrome extensions with the **Chrome Web Store API v2**, from
 one zero-dependency Node CLI.
 
-> **API v1 is gone.** Google supports the old Chrome Web Store API only until
-> **2026-10-15** ([announcement](https://developer.chrome.com/blog/cws-api-v2)).
-> Tools built on `chromewebstore/v1.1` stop working after that date; this one
-> talks to `/v2/` only. If you are migrating, [docs/COMPARISON.md](docs/COMPARISON.md)
-> covers what changed and what v2 unlocks.
-
 ```sh
 cws check      # prove the credentials work, then print the item status
 cws release    # upload the zip, submit for review, print the result
