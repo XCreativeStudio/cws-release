@@ -3,7 +3,7 @@
 Publish Chrome extensions from the terminal, your CI, or an AI agent — with the
 **Chrome Web Store API v2**, from one zero-dependency Node CLI.
 
-**English** · [简体中文](README.zh-CN.md)
+**English** · [简体中文](README.zh-CN.md) · [Project site](https://xcreativestudio.github.io/cws-release/)
 
 Stop clicking through the developer dashboard for every release. `cws` uploads
 your zip, submits it for review, and tells you the store's real state — or the

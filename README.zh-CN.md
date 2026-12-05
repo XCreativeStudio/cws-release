@@ -3,7 +3,7 @@
 从终端、CI，或让 AI 助手，用 **Chrome Web Store API v2** 发布 Chrome 扩展——
 一个零依赖的 Node CLI。
 
-[English](README.md) · **简体中文**
+[English](README.md) · **简体中文** · [项目主页](https://xcreativestudio.github.io/cws-release/)
 
 每次发版不用再在开发者后台里点来点去。`cws` 上传你的 zip、提交审核，并告诉你
 商店的真实状态——或者它拒绝的准确原因。
