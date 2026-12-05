@@ -40,7 +40,7 @@ function hintFor(code) {
     case 'AUTH_FAILED':
       return 'The token expired (about 1 hour) or the key is wrong; re-run the token exchange.';
     case 'PUBLISHER_FORBIDDEN':
-      return 'Add the service-account email under Account in the Developer Dashboard, and check publisherId in .cws.json.';
+      return 'Add the service-account email in the Developer Dashboard under Settings, in the Management section, then check publisherId in .cws.json.';
     case 'ITEM_NOT_FOUND':
       return 'Check itemId (the 32-character extension id) and publisherId; the item must exist in the store.';
     case 'ITEM_STATE_CONFLICT':
