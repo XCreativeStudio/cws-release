@@ -1,0 +1,45 @@
+name: publish
+
+# Publishes the CLI to npm when a version tag is pushed: v0.1.0, v1.0.0, ...
+# Uses npm trusted publishing (OIDC) when configured; set NPM_TOKEN as a
+# repository secret as the fallback. Neither is needed for a dry run.
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+
+permissions:
+  contents: read
+  id-token: write # trusted publishing
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+
+      - run: node --test
+
+      - name: The tag must match package.json
+        run: |
+          tag="${GITHUB_REF#refs/tags/v}"
+          pkg=$(node -p "require('./package.json').version")
+          if [ "$tag" != "$pkg" ]; then
+            echo "::error::tag v$tag does not match package.json version $pkg"
+            exit 1
+          fi
+
+      - name: Publish
+        run: |
+          # Trusted publishing does not need a token; NPM_TOKEN is the fallback.
+          if [ -z "${NODE_AUTH_TOKEN:-}" ]; then
+            npm config delete //registry.npmjs.org/:_authToken || true
+          fi
+          npm publish --provenance --access public
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

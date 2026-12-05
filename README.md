@@ -30,19 +30,23 @@ holds the procedure, the guardrails and the CLI together.
 
 ## Install
 
-Two ways, same CLI. **npx** — nothing to install, ready now:
+Two ways, same CLI. **npx** — nothing to install:
 
 ```sh
-npx -y --package=github:niexia/cws-publish -- cws init      # once
-npx -y --package=github:niexia/cws-publish -- cws release   # every release
+npx -y cwspublish -- cws init      # once; on npm
+npx -y cwspublish -- cws release   # every release; on npm
 ```
 
 **Install** — a permanent `cws` command, for regular publishers and CI:
 
 ```sh
-npm i -g github:niexia/cws-publish     # or, once the package is on npm: npm i -g cwspublish
+npm i -g cwspublish
 cws release
 ```
+
+Until `cwspublish` is on npm, use the GitHub specifier instead:
+`npx -y --package=github:niexia/cws-publish -- cws release` /
+`npm i -g github:niexia/cws-publish`.
 
 Run `init` once in each extension repository: it writes a `.cws.json` template
 and copies the agent skill into `.agents/skills/chrome-web-store-publish/`.
@@ -50,9 +54,8 @@ Installing into an agent instead? Clone the repo into that skill directory and
 the agent follows [SKILL.md](SKILL.md) — that is option C in
 [INSTALL.md](INSTALL.md).
 
-Install from GitHub, not npm: the registry name `cws-publish` belongs to an
-unrelated project (that is also why the package is named `cwspublish`). No build
-step, no `npm install` inside this repository.
+The npm package is **`cwspublish`** (not `cws-publish` — that name belongs to an
+unrelated project). No build step, no `npm install` inside this repository.
 
 ## One-time setup
 
@@ -169,7 +172,7 @@ up in the action's resolved inputs.
 As a plain command, on any CI:
 
 ```yaml
-- run: npx -y --package=github:niexia/cws-publish -- cws release
+- run: npx -y cwspublish -- cws release
   env:
     CWS_SERVICE_ACCOUNT: ${{ secrets.CWS_SERVICE_ACCOUNT }}
 ```
@@ -177,7 +180,7 @@ As a plain command, on any CI:
 Or, as a script that fails with the API's own reason and hint:
 
 ```sh
-out=$(npx -y --package=github:niexia/cws-publish -- cws release --json 2>err.log) || {
+out=$(npx -y cwspublish -- cws release --json 2>err.log) || {
   sed -n 's/^cws:json //p' err.log | jq -r '.error | "\(.code): \(.message) — \(.hint // "")"'
   exit 1
 }
