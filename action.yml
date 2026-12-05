@@ -77,7 +77,7 @@ runs:
           # The npm name may not be published yet; fall back to the git repository
           # so the action works today and keeps working afterwards.
           npm install --global --no-audit --no-fund cws-release 2>/dev/null \
-            || npm install --global --no-audit --no-fund github:XCreativeStudio/cws-publish
+            || npm install --global --no-audit --no-fund github:XCreativeStudio/cws-release
         fi
 
     - name: Run cws
