@@ -34,7 +34,19 @@ jobs:
             exit 1
           fi
 
+      - name: Skip an already-published version
+        id: check
+        run: |
+          pkg=$(node -p "require('./package.json').version")
+          if npm view "cws-release@$pkg" version >/dev/null 2>&1; then
+            echo "::notice::cws-release@$pkg is already on npm; nothing to do"
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Publish
+        if: steps.check.outputs.skip != 'true'
         run: |
           # Trusted publishing does not need a token; NPM_TOKEN is the fallback.
           if [ -z "${NODE_AUTH_TOKEN:-}" ]; then
