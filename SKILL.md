@@ -15,7 +15,7 @@ Nothing is installed next to this file: GitHub is the source. Use whichever
 form is already available, from the repository root:
 
 ```sh
-npx -y cwspublish -- cws <command>                             # nothing installed
+npx -y cws-release -- cws <command>                             # nothing installed
 npm run cws <command>                                          # "scripts": { "cws": "cws" }
 node <skill-dir>/cws.mjs <command>                             # this clone, no network
 ```
@@ -24,7 +24,7 @@ Both npm forms run with the repository root as cwd, so `.cws.json` resolves
 correctly. Run `cws init` once per repository: it writes the `.cws.json`
 template and copies this skill into `.agents/skills/` when missing. Do not
 retry with a bare `npx cws-publish` — that name on npm is another project. The
-package is `cwspublish`; if a release is not on npm yet, use
+package is `cws-release`; if a release is not on npm yet, use
 `--package=github:niexia/cws-publish --`.
 
 A clone whose `cws.mjs --help` shows no `init` line predates `init`; run it with
@@ -152,7 +152,7 @@ envelope) and `code` (the error code) as outputs:
 Or inline, with no extra action:
 
 ```yaml
-- run: npm i -g cwspublish
+- run: npm i -g cws-release
 - run: cws release
   env:
     CWS_SERVICE_ACCOUNT: ${{ secrets.CWS_SERVICE_ACCOUNT }}
@@ -160,7 +160,7 @@ Or inline, with no extra action:
 ```
 
 The CLI has no dependencies, so the install step only clones and caches it; no
-`pnpm install` is needed. `npx -y cwspublish -- cws release`
+`pnpm install` is needed. `npx -y cws-release -- cws release`
 also works as a single step — the cache warm-up is the only cost from then on.
 
 ## Troubleshooting

@@ -33,18 +33,18 @@ holds the procedure, the guardrails and the CLI together.
 Two ways, same CLI. **npx** — nothing to install:
 
 ```sh
-npx -y cwspublish -- cws init      # once; on npm
-npx -y cwspublish -- cws release   # every release; on npm
+npx -y cws-release -- cws init      # once; on npm
+npx -y cws-release -- cws release   # every release; on npm
 ```
 
 **Install** — a permanent `cws` command, for regular publishers and CI:
 
 ```sh
-npm i -g cwspublish
+npm i -g cws-release
 cws release
 ```
 
-Until `cwspublish` is on npm, use the GitHub specifier instead:
+Until `cws-release` is on npm, use the GitHub specifier instead:
 `npx -y --package=github:niexia/cws-publish -- cws release` /
 `npm i -g github:niexia/cws-publish`.
 
@@ -54,7 +54,7 @@ Installing into an agent instead? Clone the repo into that skill directory and
 the agent follows [SKILL.md](SKILL.md) — that is option C in
 [INSTALL.md](INSTALL.md).
 
-The npm package is **`cwspublish`** (not `cws-publish` — that name belongs to an
+The npm package is **`cws-release`** (not `cws-publish` — that name belongs to an
 unrelated project). No build step, no `npm install` inside this repository.
 
 ## One-time setup
@@ -172,7 +172,7 @@ up in the action's resolved inputs.
 As a plain command, on any CI:
 
 ```yaml
-- run: npx -y cwspublish -- cws release
+- run: npx -y cws-release -- cws release
   env:
     CWS_SERVICE_ACCOUNT: ${{ secrets.CWS_SERVICE_ACCOUNT }}
 ```
@@ -180,7 +180,7 @@ As a plain command, on any CI:
 Or, as a script that fails with the API's own reason and hint:
 
 ```sh
-out=$(npx -y cwspublish -- cws release --json 2>err.log) || {
+out=$(npx -y cws-release -- cws release --json 2>err.log) || {
   sed -n 's/^cws:json //p' err.log | jq -r '.error | "\(.code): \(.message) — \(.hint // "")"'
   exit 1
 }

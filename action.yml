@@ -26,7 +26,7 @@ inputs:
     required: false
     default: '180000'
   cli_version:
-    description: 'Version of cwspublish to install from npm, or a git ref. Empty means the latest npm release.'
+    description: 'Version of cws-release to install from npm, or a git ref. Empty means the latest npm release.'
     required: false
     default: ''
   json:
@@ -72,11 +72,11 @@ runs:
       run: |
         npm config set cache "$RUNNER_TEMP/npm-cache" --global-conf >/dev/null 2>&1 || true
         if [ -n "$CLI_VERSION" ]; then
-          npm install --global --no-audit --no-fund "cwspublish@$CLI_VERSION"
+          npm install --global --no-audit --no-fund "cws-release@$CLI_VERSION"
         else
           # The npm name may not be published yet; fall back to the git repository
           # so the action works today and keeps working afterwards.
-          npm install --global --no-audit --no-fund cwspublish 2>/dev/null \
+          npm install --global --no-audit --no-fund cws-release 2>/dev/null \
             || npm install --global --no-audit --no-fund github:niexia/cws-publish
         fi
 

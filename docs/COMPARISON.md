@@ -132,7 +132,7 @@
 ## 6. 已决事项
 
 1. ~~测试者发布目标~~ → **放弃**（v2 无等价入口，dashboard 手动处理）。
-2. ~~是否改名~~ → **`cwspublish`**，npm 上可用；命令名仍为 `cws`。
+2. ~~是否改名~~ → **`cws-release`**（`cws-release` 被 npm 以“与 cws-publish 太相似”拒绝）；命令名仍为 `cws`。
 3. ~~`rollback` 是否纳入~~ → **放弃**（破坏性，不在路线图内）。
 
 剩余待决：`metrics`/`reviews`/`rating`（P2）是否需要真实凭据联调后再上线。

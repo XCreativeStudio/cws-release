@@ -1,5 +1,5 @@
 {
-  "name": "cwspublish",
+  "name": "cws-release",
   "version": "0.1.0",
   "description": "Zero-dependency CLI for the Chrome Web Store API v2: upload, publish and check extension status with a service account.",
   "type": "module",
