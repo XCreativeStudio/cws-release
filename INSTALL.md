@@ -1,6 +1,8 @@
 # Install
 
-Four options. Pick by **how many extensions you maintain**, not by taste:
+Requires **Node.js 22 or later**. Installing the CLI is only one part of first-time setup: the extension item must already exist, and you must enable the Chrome Web Store API, authorize a service account, and fill in `.cws.json`. Follow the [one-time setup in the README](README.md#one-time-setup) before the first release.
+
+For a quick trial or one-off release, use `npx`. For a project you maintain, use a dev dependency. The four options:
 
 | | Option | What you run | Version lives in | Best for |
 | --- | --- | --- | --- | --- |

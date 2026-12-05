@@ -11,22 +11,20 @@ exact reason it refused.
 
 ## Quick start
 
+Requires **Node.js 22 or later** and an extension item that already exists in the Chrome Web Store. Creating the item and completing its listing and privacy details still require the Developer Dashboard.
+
 ```sh
 npm i -D cws-release       # in your extension repository
 npx cws-release init       # once: writes .cws.json + the agent skill
-
+# Complete the one-time Google setup below; fill in .cws.json and the key path
 export CWS_SERVICE_ACCOUNT_FILE="$HOME/.config/cws/service-account.json"
-npx cws-release check      # proves the credentials work, in three seconds
-npx cws-release release    # upload -> submit for review -> print the state
+npx cws-release check      # also checks store access when both IDs are set
+npx cws-release release --staged  # submit for review; deploy manually after approval
 ```
 
-Nothing above works until the [one-time setup](#one-time-setup) is done: the API
-enabled, a service-account key, that account added to the publisher, and two
-identifiers in `.cws.json`. `check` names whichever piece is missing. Budget
-about ten minutes for it; you will not repeat it per release.
+First-time path: **confirm the item exists → enable the API and authorize a service account → fill in `publisherId`, `itemId` and the zip path → set the key → run `check` → publish**. See [one-time setup](#one-time-setup); it is done once per publisher account.
 
-The API cannot create a new item — the first upload and the listing, privacy and
-visibility tabs are manual.
+With only the key configured, `check` verifies authentication. It checks store access only when both `publisherId` and `itemId` are set. Plain `release` uses `DEFAULT_PUBLISH` and goes live automatically after review; use `--staged` for a first release or whenever you want to deploy manually.
 
 ## One-time setup
 
@@ -114,8 +112,7 @@ secret:
 export CWS_SERVICE_ACCOUNT_FILE="$HOME/.config/cws/service-account.json"
 ```
 
-Then `npx cws-release check`. It exchanges the token and calls `fetchStatus`, so
-a `PUBLISHER_FORBIDDEN` at this point means step 4 or 5 — not the key.
+With both identifiers filled in `.cws.json`, run `npx cws-release check`. It exchanges the token and calls `fetchStatus`, so a `PUBLISHER_FORBIDDEN` at this point means step 4 or 5 — not the key. Without the IDs, `check` verifies authentication only.
 
 `CWS_ACCESS_TOKEN` skips the key entirely for a one-off run
 (`gcloud auth print-access-token --scopes=https://www.googleapis.com/auth/chromewebstore`);
@@ -159,7 +156,7 @@ publisher. Treat it as one secret, not as config:
 | You have… | Use | Pin |
 | --- | --- | --- |
 | **Several extensions** | `npm i -D cws-release`, then `npx cws-release <cmd>` | `package.json` + lockfile, per repo |
-| One extension, or trying it | `npm i -g cws-release` | your machine |
+| Trying it or a one-off release | `npx cws-release <cmd>` | not pinned; latest each run |
 | A release pipeline | `uses: XCreativeStudio/cws-release@v1` | the tag |
 
 With a dev dependency each repository pins its own version, so upgrading one
@@ -183,8 +180,9 @@ Commit identifiers, never secrets, in `.cws.json` (`init` writes the template):
 ```
 
 `publisherId` and `itemId` come from the dashboard's **Settings** page
-([step 5](#one-time-setup)); `itemId` is the 32-character extension id. `zip`
-may be a single `*`/`?` glob, because build output usually carries the version.
+([step 5](#one-time-setup)); `itemId` is the 32-character extension id. `init`
+defaults `zip` to `.output/*-chrome.zip`; change it to your build output path if
+needed. A `*`/`?` glob is supported when it matches exactly one file.
 
 The key is pointed at separately, by environment variable:
 
@@ -204,16 +202,17 @@ override the matching keys.
 | Command | What it does |
 | --- | --- |
 | `cws init` | Write a `.cws.json` template plus the agent skill into this repository; leaves existing files alone without `--force` |
-| `cws check` | Exchange the token and call `fetchStatus`; separates "the secret is set" from "the secret works" |
+| `cws check` | Verify credentials; checks store access when both IDs are configured |
 | `cws upload [zip]` | Upload the package, then wait for asynchronous processing |
 | `cws publish` | Submit the uploaded package for review |
 | `cws release [zip]` | upload → publish → status, in one step |
 | `cws status` | Published and submitted revision state |
 | `cws cancel` | Cancel a submission that is under review |
 
-Flags: `--staged` (`STAGED_PUBLISH`), `--live` (`DEFAULT_PUBLISH`),
-`--block-on-warnings`, `--json`, `--timeout <ms>`, `--config <path>`,
-`--api <url>`, `--force` (with `init`).
+Flags: `--staged` (manual deploy after approval), `--live` (automatic deploy after approval),
+`--block-on-warnings`, `--json`, `--timeout <ms>` (upload polling for `upload`/`release`),
+`--config <path>`, `--api <url>`, `--force` (only with `init`). Extra positional arguments
+and flags that do not apply to the selected command are rejected.
 
 `status` is the honest answer to "is it live yet?": `PUBLISHED` in
 `publishedItemRevisionStatus` means live, anything else is still in review.
@@ -290,7 +289,7 @@ npx cws-release init                       # writes .cws.json + the skill
 # paste publisherId and itemId from the dashboard Settings page
 export CWS_SERVICE_ACCOUNT_FILE="$HOME/.config/cws/service-account.json"
 
-npx cws-release check                      # credentials + store access, ~3 s
+npx cws-release check                      # credentials + store access
 npx cws-release upload                     # glob picks the only zip; waits for processing
 npx cws-release publish --staged            # submit for review, deploy manually later
 npx cws-release status                     # current live version and the one in review

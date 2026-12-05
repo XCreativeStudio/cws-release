@@ -33,7 +33,7 @@ cws release --json 2>err.log || sed -n 's/^cws:json //p' err.log | jq -r .error.
 | `RATE_LIMITED` | 商店限流（HTTP 429） | 退避后重试一次 |
 | `API_ERROR` | 未归类的商店错误 | 读取信封里的 `status` 和 `reason` |
 | `UPLOAD_REJECTED` | 商店拒绝了包（上传 `FAILED`） | 把 manifest 版本号提高到已发布版本之上；检查 manifest 和包大小 |
-| `UPLOAD_TIMEOUT` | 异步上传未在限期内完成 | 调大 `--timeout`，或到后台确认 |
+| `UPLOAD_TIMEOUT` | 异步上传未在限期内完成 | 先到后台确认处理状态；不要直接重传。确认仍在处理时可增大 `--timeout` 后等待 |
 | `MISCONFIGURED` | `.cws.json` 非法或不完整 | 填写 `publisherId` 和 `itemId` |
 | `INVALID_PACKAGE` | zip 缺失、有歧义，或不是 zip | 先构建产物，或传入精确路径 |
 | `USAGE` | 命令行无法解析 | 修正参数；退出码为 2 |

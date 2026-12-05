@@ -105,7 +105,7 @@ Run from the repository root. `node <skill-dir>/cws.mjs …` and
 
 ```sh
 cws init               # write .cws.json + this skill into the current repository
-cws check              # prove the credentials work, then print the item status
+cws check              # verify credentials; checks item status when both IDs are set
 cws upload             # upload .cws.json's zip (or: cws upload path/to.zip)
 cws publish            # submit the uploaded package for review
 cws release            # upload + publish + print the resulting status
@@ -113,8 +113,7 @@ cws status             # published / submitted revision state
 cws cancel             # cancel a submission that is under review
 ```
 
-`cws check` first, every time: it separates "the secret is set" from "the
-secret works" in three seconds.
+Run `cws check` before publishing. With only credentials configured it verifies authentication; when both IDs are set it also checks store access and prints the item status.
 
 Options: `--staged` (STAGED_PUBLISH: approved but not deployed), `--live`
 (DEFAULT_PUBLISH), `--block-on-warnings`, `--json`, `--timeout <ms>`,
@@ -160,9 +159,9 @@ JSON; everything else on stderr is progress text.
   again.
 - Never commit, echo, or log the service-account key. Do not put it in
   `.cws.json`, and do not include tokens in error output.
-- `STAGED_PUBLISH` is the right default when a human should decide when to
-  deploy; `DEFAULT_PUBLISH` is right for tag-driven releases that are already
-  reviewed.
+- Use `--staged` for a first release or whenever a human should decide when to
+  deploy. Plain `release` defaults to `DEFAULT_PUBLISH`, which goes live after
+  approval; use it only when that automatic deployment is intended.
 
 ## CI (GitHub Actions)
 

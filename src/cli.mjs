@@ -11,10 +11,10 @@ const USAGE = `cws — Chrome Web Store API v2 CLI
 
 Usage
   cws init               write .cws.json and the skill into the current repository
-  cws check              prove the credentials work, and read the item status
+  cws check              verify credentials; also checks store access when both IDs are set
   cws upload [zip]       upload a package to an existing item
   cws publish            submit the uploaded package for review
-  cws release [zip]      upload, then publish, then print the status
+  cws release [zip]      upload, publish (auto-live after approval by default), then print status
   cws status             print the published and submitted revision state
   cws cancel             cancel a submission that is under review
 
@@ -22,11 +22,11 @@ Options
   --config <path>      .cws.json to use (default: ./.cws.json)
   --zip <path>         package path or a single * / ? glob
   --staged             publish with STAGED_PUBLISH (approve now, deploy later)
-  --live               publish with DEFAULT_PUBLISH (overrides .cws.json)
+  --live               publish with DEFAULT_PUBLISH (automatic after approval)
   --block-on-warnings  make the publish request fail when validation warns
   --api <url>          override the API base URL (tests, mock store)
   --json               print { ok, command, data } on stdout; progress goes to stderr
-  --timeout <ms>       upload polling timeout (default: 180000)
+  --timeout <ms>       upload polling timeout for upload/release (default: 180000)
   --force              with init: overwrite existing files
   -h, --help
   -v, --version
@@ -152,6 +152,24 @@ export async function runCli({
     if (!['init', 'check', 'upload', 'publish', 'release', 'status', 'cancel'].includes(command)) {
       throw new UsageError(`unknown command: ${command}`);
     }
+    const allowedOptions = {
+      init: ['json', 'force'],
+      check: ['json', 'config', 'api'],
+      upload: ['json', 'config', 'zip', 'api', 'timeout'],
+      publish: ['json', 'config', 'api', 'staged', 'live', 'blockOnWarnings'],
+      release: ['json', 'config', 'zip', 'api', 'timeout', 'staged', 'live', 'blockOnWarnings'],
+      status: ['json', 'config', 'api'],
+      cancel: ['json', 'config', 'api'],
+    }[command];
+    const unsupported = Object.keys(options).filter((option) => !['help', 'version'].includes(option) && !allowedOptions.includes(option));
+    if (unsupported.length > 0) {
+      throw new UsageError(`${unsupported.map((option) => `--${option}`).join(', ')} cannot be used with ${command}`);
+    }
+    const maxArgs = ['upload', 'release'].includes(command) ? 1 : 0;
+    if (args.length > maxArgs) {
+      throw new UsageError(`${command} accepts at most ${maxArgs} positional ${maxArgs === 1 ? 'argument' : 'arguments'}`);
+    }
+    const emit = (data) => stdout.write(`${JSON.stringify(envelope(command, data), null, 2)}\n`);
     if (command === 'init') {
       const lines = [];
       const result = init({ cwd, force: options.force === true, log: (line) => lines.push(line) });
@@ -163,9 +181,10 @@ export async function runCli({
     const log = options.json
       ? (line) => stderr.write(`${line}\n`)
       : (line) => stdout.write(`${line}\n`);
-    const emit = (data) => stdout.write(`${JSON.stringify(envelope(command, data), null, 2)}\n`);
 
     const config = loadConfig({ cwd, configPath: options.config, env });
+    if (command !== 'check') requireFields(config, ['publisherId', 'itemId']);
+
     const access = await getAccessToken({ env, fetchImpl });
     log(`ok   authenticated (${access.source})`);
     const client = createStoreClient({
@@ -182,13 +201,11 @@ export async function runCli({
         printStatus(log, status, config.itemId);
         if (options.json) emit(status);
       } else {
-        log('hint set publisherId and itemId in .cws.json to verify store access too');
-        if (options.json) emit({ authenticated: true, source: access.source });
+        log('ok   authenticated; store access not checked (set publisherId and itemId in .cws.json)');
+        if (options.json) emit({ authenticated: true, storeAccessChecked: false, source: access.source });
       }
       return 0;
     }
-
-    requireFields(config, ['publisherId', 'itemId']);
 
     if (command === 'status') {
       const status = await client.fetchStatus(config);
@@ -220,7 +237,7 @@ export async function runCli({
     const zipPath = resolveZipPath(args[0] ?? options.zip ?? config.zip, cwd);
     const bytes = readFileSync(zipPath);
     if (bytes.length < 4 || bytes[0] !== 0x50 || bytes[1] !== 0x4b) {
-      throw new UsageError(`${zipPath} is not a zip file`);
+      throw new ConfigError(`${zipPath} is not a zip file`, { code: 'INVALID_PACKAGE' });
     }
     log(`...  uploading ${basename(zipPath)} (${bytes.length.toLocaleString('en-US')} bytes)`);
 

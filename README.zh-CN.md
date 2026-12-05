@@ -10,20 +10,20 @@
 
 ## 快速开始
 
-```sh
-npm i -D cws-release       # 在你的扩展仓库里
-npx cws-release init       # 一次性：生成 .cws.json + agent skill
+需要 **Node.js 22 或更新版本**，并且扩展条目已在 Chrome Web Store 创建。首次创建条目、填写商店信息和隐私问卷仍需在开发者后台手动完成。
 
+```sh
+npm i -D cws-release       # 在扩展仓库中安装
+npx cws-release init       # 生成 .cws.json 和 agent skill
+# 先完成下方的一次性 Google 授权，并填写 .cws.json 与密钥路径
 export CWS_SERVICE_ACCOUNT_FILE="$HOME/.config/cws/service-account.json"
-npx cws-release check      # 三秒内验证凭据可用
-npx cws-release release    # 上传 → 提交审核 → 打印状态
+npx cws-release check      # 有两个 ID 时也会验证商店访问权限
+npx cws-release release --staged  # 上传并提交审核；审核通过后再手动上线
 ```
 
-上面的命令都要先完成[一次性配置](#一次性配置)才能用：启用 API、拿到服务账号密钥、
-把该账号加入发布者、并在 `.cws.json` 里填好两个标识符。缺哪一块 `check` 就报哪一块。
-这件事大约十分钟，不必每次发版重复。
+初次配置按这个顺序走：**确认条目已创建 → 启用 API 并授权服务账号 → 填写 `publisherId`、`itemId` 和 zip 路径 → 设置密钥 → 运行 `check` → 发布**。完整步骤见[一次性配置](#一次性配置)，通常只需为每个发布者账号做一次。
 
-API 无法创建新条目——首次上传和商店信息、隐私、可见性页都需手动完成。
+`check` 只设置密钥时会验证认证；补齐 `publisherId` 和 `itemId` 后才会验证商店访问。默认 `release` 使用 `DEFAULT_PUBLISH`，审核通过后会自动上线；首次发布建议显式使用 `--staged`。
 
 ## 一次性配置
 
@@ -99,8 +99,7 @@ chmod 600 ~/.config/cws/service-account.json
 export CWS_SERVICE_ACCOUNT_FILE="$HOME/.config/cws/service-account.json"
 ```
 
-然后 `npx cws-release check`。它会换取令牌并调用 `fetchStatus`，所以此时若仍返回
-`PUBLISHER_FORBIDDEN`，问题在第 4 步或第 5 步，不在密钥。
+确保 `.cws.json` 已填写两个标识符后运行 `npx cws-release check`。此时它会换取令牌并调用 `fetchStatus`；若仍返回 `PUBLISHER_FORBIDDEN`，问题在第 4 步或第 5 步，不在密钥。若 ID 尚未填写，`check` 只验证认证，不验证商店访问。
 
 一次性运行也可以完全不用密钥，改用 `CWS_ACCESS_TOKEN`
 （`gcloud auth print-access-token --scopes=https://www.googleapis.com/auth/chromewebstore`），
@@ -139,7 +138,7 @@ export CWS_SERVICE_ACCOUNT_FILE="$HOME/.config/cws/service-account.json"
 | 你的情况 | 用 | 版本固定在哪 |
 | --- | --- | --- |
 | **维护多个扩展** | `npm i -D cws-release`，然后 `npx cws-release <命令>` | 每个仓库的 `package.json` + lockfile |
-| 只有一个扩展，或试用 | `npm i -g cws-release` | 你的机器 |
+| 试用或临时发布 | `npx cws-release <命令>` | 不固定；使用最新版本 |
 | 发布流水线 | `uses: XCreativeStudio/cws-release@v1` | 标签 |
 
 用 dev dependency 时，每个仓库固定自己的版本，升级一个扩展不会影响另一个，CI 装的
@@ -161,7 +160,7 @@ export CWS_SERVICE_ACCOUNT_FILE="$HOME/.config/cws/service-account.json"
 ```
 
 `publisherId` 和 `itemId` 来自后台的 **Settings** 页（[第 5 步](#一次性配置)）；
-`itemId` 是 32 位扩展 ID。`zip` 可以是单个 `*`/`?` 通配符，因为构建产物通常带版本号。
+`itemId` 是 32 位扩展 ID。`init` 默认写入 `.output/*-chrome.zip`；如果构建产物路径或名称不同，请改成你的 zip 路径。也可使用只匹配一个文件的 `*`/`?` 通配符。
 
 密钥单独通过环境变量指向：
 
@@ -180,16 +179,16 @@ export CWS_ACCESS_TOKEN="$(gcloud auth print-access-token \
 | 命令 | 作用 |
 | --- | --- |
 | `cws init` | 在当前仓库写入 `.cws.json` 模板和 agent skill；不加 `--force` 时不动已存在的文件 |
-| `cws check` | 换取令牌并调用 `fetchStatus`；区分"密钥已配置"和"密钥可用" |
+| `cws check` | 验证密钥；配置两个 ID 后再验证商店访问 |
 | `cws upload [zip]` | 上传包，然后等待异步处理完成 |
 | `cws publish` | 把已上传的包提交审核 |
 | `cws release [zip]` | 一步完成 上传 → 提交审核 → 状态 |
 | `cws status` | 已发布和已提交的版本状态 |
 | `cws cancel` | 取消正在审核中的提交 |
 
-参数：`--staged`（`STAGED_PUBLISH`）、`--live`（`DEFAULT_PUBLISH`）、
-`--block-on-warnings`、`--json`、`--timeout <ms>`、`--config <path>`、
-`--api <url>`、`--force`（配合 `init`）。
+参数：`--staged`（审核通过后手动上线）、`--live`（审核通过后自动上线）、
+`--block-on-warnings`、`--json`、`--timeout <ms>`（仅用于 `upload`/`release` 的上传等待）、
+`--config <path>`、`--api <url>`、`--force`（仅用于 `init`）。多余的位置参数和不适用于当前命令的选项会报用法错误。
 
 "到底上线了吗"——用 `status` 回答：`publishedItemRevisionStatus` 里的
 `PUBLISHED` 才算已上线，其余都还在审核中。
@@ -232,7 +231,7 @@ cws:json {"ok":false,"error":{"code":"PUBLISHER_FORBIDDEN","status":403,
 | `PUBLISHER_FORBIDDEN` | 账号没在后台 **Settings** 页加入，或 `publisherId` 不对。这个 403 也会掩盖"API 未启用"，所以按[第 1–5 步](#一次性配置)顺序排查 |
 | `UPLOAD_REJECTED` | 把 manifest 版本号提高到已发布版本之上 |
 
-全部 14 个错误码的完整含义与修复方式见 [docs/errors.md](docs/errors.md)。退出码对
+全部 14 个错误码的完整含义与修复方式见[中文错误码说明](docs/zh-CN/errors.md)。退出码对
 shell 保持粗粒度——`0` 成功、`1` 失败、`2` 用法错误——`data` 里的字段是未经改动的
 原始 API 响应。
 
@@ -261,9 +260,9 @@ npx cws-release init                       # 生成 .cws.json 和 skill
 # 从后台 Settings 页填入 publisherId 和 itemId
 export CWS_SERVICE_ACCOUNT_FILE="$HOME/.config/cws/service-account.json"
 
-npx cws-release check                      # 凭据与商店权限，约 3 秒
-npx cws-release upload                     # 通配符匹配唯一的 zip，并等待处理完成
-npx cws-release publish --staged            # 提交审核，通过后再手动上线
+npx cws-release check                      # 验证凭据和商店访问
+npx cws-release upload                     # 通配符匹配唯一 zip，并等待处理完成
+npx cws-release publish --staged           # 提交审核，通过后再手动上线
 npx cws-release status                     # 当前线上版本与审核中的版本
 ```
 

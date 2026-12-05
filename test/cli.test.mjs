@@ -137,7 +137,7 @@ test('rejects a package that is not a zip', async () => {
     stderr,
     fetchImpl: async () => json({}),
   });
-  assert.equal(code, 2);
+  assert.equal(code, 1);
   assert.match(stderr.text, /not a zip file/);
 });
 
@@ -186,8 +186,8 @@ test('a bad package fails as INVALID_PACKAGE', async () => {
   const cwd = workspace();
   writeFileSync(join(cwd, 'fake.zip'), 'not a zip');
   const { code, error } = await failingJson(['upload', 'fake.zip'], { CWS_ACCESS_TOKEN: 'tok' }, cwd);
-  assert.equal(code, 2);
-  assert.equal(error.error.code, 'USAGE');
+  assert.equal(code, 1);
+  assert.equal(error.error.code, 'INVALID_PACKAGE');
 });
 
 test('an unknown command keeps the usage exit code in JSON mode', async () => {

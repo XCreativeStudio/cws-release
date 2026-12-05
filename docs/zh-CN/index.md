@@ -10,11 +10,15 @@ description: 从终端、CI 或 AI 助手发布 Chrome 扩展，使用 Chrome We
 每次发版不用再在开发者后台里点来点去。`cws` 上传你的 zip、提交审核，并告诉你商店的
 真实状态——或者它拒绝的准确原因。一个 Node CLI，零依赖。
 
+需要 **Node.js 22 或更新版本**，且扩展条目已在 Chrome Web Store 创建。首次创建条目、商店信息和隐私问卷仍需在开发者后台手动完成。
+
 ```sh
-npm i -D cws-release       # 在你的扩展仓库里
-npx cws-release init       # 一次性：生成 .cws.json 和 agent skill
-npx cws-release check      # 三秒内验证凭据可用
-npx cws-release release    # 上传 → 提交审核 → 打印状态
+npm i -D cws-release       # 在扩展仓库中安装
+npx cws-release init       # 生成 .cws.json 和 agent skill
+# 完成下方的一次性 Google 授权并填写 .cws.json
+export CWS_SERVICE_ACCOUNT_FILE="$HOME/.config/cws/service-account.json"
+npx cws-release check      # 两个 ID 都填好后也会验证商店访问
+npx cws-release release --staged  # 审核通过后再手动上线
 ```
 
 **简体中文** · [English](/cws-release/)
@@ -26,7 +30,7 @@ npx cws-release release    # 上传 → 提交审核 → 打印状态
 | 命令 | 作用 |
 | --- | --- |
 | `cws init` | 在仓库中写入 `.cws.json` 模板和 agent skill |
-| `cws check` | 换取令牌并调用 `fetchStatus`；区分"密钥已配置"和"密钥可用" |
+| `cws check` | 验证密钥；配置两个 ID 后再验证商店访问 |
 | `cws upload [zip]` | 上传包，然后等待异步处理完成 |
 | `cws publish` | 把已上传的包提交审核 |
 | `cws release [zip]` | 一步完成 上传 → 提交审核 → 状态 |
@@ -66,15 +70,15 @@ cws:json {"ok":false,"error":{"code":"PUBLISHER_FORBIDDEN","status":403,
 | 你的情况 | 用 | 版本固定在哪 |
 | --- | --- | --- |
 | 维护多个扩展 | `npm i -D cws-release`，然后 `npx cws-release <命令>` | 每个仓库的 `package.json` + lockfile |
-| 只有一个扩展，或试用 | `npm i -g cws-release` | 你的机器 |
+| 试用或临时发布 | `npx cws-release <命令>` | 不固定；每次使用最新版本 |
 | 发布流水线 | `uses: XCreativeStudio/cws-release@v1` | 标签 |
 
 用 dev dependency 时，每个仓库固定自己的版本，升级一个扩展不会影响另一个，CI 装的正是
-你测过的那个。全局安装不固定任何版本——那台机器上所有项目共用一个版本。
+你测过的那个。全局安装不固定任何版本——那台机器上所有项目共用一个版本。其他安装方式见 [INSTALL.md](https://github.com/XCreativeStudio/cws-release/blob/main/INSTALL.md)。
 
 ## 凭据
 
-标识符写进 `.cws.json` 并提交；密钥永远不要提交：
+`publisherId` 和 `itemId` 写进 `.cws.json` 并提交；密钥永远不要提交。`init` 默认使用 `.output/*-chrome.zip`，若你的构建产物不同，请把 `zip` 改成实际路径。
 
 ```json
 {
@@ -100,8 +104,14 @@ export CWS_SERVICE_ACCOUNT="$(cat key.json)"                               # CI 
 
    ![Chrome Web Store API 产品页与启用按钮](../assets/enable-api.webp)
 
-2. **创建服务账号**，不授予 IAM 角色，然后 **Keys → Add key → JSON**。密钥放在仓库
-   之外：`~/.config/cws/`，目录 `700`、文件 `600`。
+2. **创建服务账号**，不授予 IAM 角色，然后 **Keys → Add key → JSON**。将密钥移出下载目录并放在仓库之外：
+
+   ```sh
+   mkdir -p ~/.config/cws
+   mv ~/Downloads/<project>-<hex>.json ~/.config/cws/service-account.json
+   chmod 700 ~/.config/cws
+   chmod 600 ~/.config/cws/service-account.json
+   ```
 
 3. **在[开发者后台][dashboard]授权它**，位置是 **Settings → Management** 区块（不是
    **Account → Profile**，那里只有显示名和联系邮箱）。粘贴
@@ -114,9 +124,16 @@ export CWS_SERVICE_ACCOUNT="$(cat key.json)"                               # CI 
 
    ![Settings 页 Profile 区的 Publisher ID 字段](../assets/publisher-id.webp)
 
-发布者账号需要开启两步验证，且一个发布者只接受一个服务账号。密钥是该发布者下所有条目
-的长期凭据：不要提交、不要放进 `.cws.json`；若有泄漏，去 Google Cloud 删除并新建一个
-——后台那条记录绑定的是邮箱，不用改。
+发布者账号需要开启两步验证，且一个发布者只接受一个服务账号。密钥是该发布者下所有条目的长期凭据：不要提交、不要放进 `.cws.json`；若有泄漏，去 Google Cloud 删除并新建一个——后台那条记录绑定的是邮箱，不用改。
+
+设置密钥路径并验证：
+
+```sh
+export CWS_SERVICE_ACCOUNT_FILE="$HOME/.config/cws/service-account.json"
+npx cws-release check
+```
+
+`check` 在两个 ID 都已填写时验证商店访问；只设置密钥时只验证认证。
 
 菜单文字会跟随控制台语言，谷歌也会不时调整这些页面；如果布局对不上，就认 API 名字、
 **Management** 区块和 **Profile** 字段，而不是具体的像素位置。
