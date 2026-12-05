@@ -4,7 +4,7 @@ Four options. Pick by **how many extensions you maintain**, not by taste:
 
 | | Option | What you run | Version lives in | Best for |
 | --- | --- | --- | --- | --- |
-| A | npx, nothing saved | `npx -y cws-release -- cws release` | nowhere (latest each run) | Trying it out, a one-off hotfix |
+| A | npx, nothing saved | `npx cws-release release` | nowhere (latest each run) | Trying it out, a one-off hotfix |
 | **B** | **dev dependency (recommended)** | `npm i -D cws-release`, then `npm run cws release` | `package.json` + lockfile, per repo | **Several extensions** |
 | C | global | `npm i -g cws-release`, then `cws release` | your machine | One extension, or a throwaway VM |
 | D | GitHub Action | `uses: XCreativeStudio/cws-release@v1` | the `@v1` tag | Release pipelines |
@@ -45,27 +45,22 @@ dependency** of the extension. The CLI uploads a zip your build already
 produced and never packages anything itself, so it has no effect on the
 extension's contents.
 
-## Option A: npx — nothing to install
+## Option A: npx — nothing saved
 
 ```sh
-npx -y cws-release -- cws init      # once
-npx -y cws-release -- cws release   # every release
+npx cws-release init      # once
+npx cws-release release   # every release
 ```
 
-Until `cws-release` is on npm, use
-`npx -y --package=github:XCreativeStudio/cws-release -- cws <command>`.
-
-The bare `npx -y <spec> <args>` form does **not** work here — npx passes `init`
-to `cws` as if it were a package name, and you get the `--help` text instead.
-Keep `--package=<spec> -- cws <command>`.
+The package name goes first, the command second — **no `--` separator**, which
+would be forwarded to the CLI and rejected as an unknown option. Both `-y` and
+`--no` are unnecessary here: since npm 7 `npx` installs a missing package
+without asking. Add `--no` only when you want a missing install to fail fast
+instead of fetching (`npx --no cws-release release`).
 
 `npx` caches the package in `~/.npm/_npx`; it writes nothing into the
-repository, so it adds no git churn and no lockfile entry. `npm run cws`
-still works if you prefer a script alias:
-
-```json
-{ "scripts": { "cws": "npx -y cws-release -- cws" } }
-```
+repository, so it adds no git churn and no lockfile entry. A repository that has
+`cws-release` in `devDependencies` gets its **local** copy automatically.
 
 ## Option C: install — a `cws` command
 
@@ -112,15 +107,14 @@ mkdir -p .agents/skills
 git clone --depth 1 https://github.com/XCreativeStudio/cws-release.git .agents/skills/chrome-web-store-publish
 ```
 
-The agent then reads `SKILL.md` and runs the npx or installed form from
-options A/B. A cloned skill directory is version-pinned and works offline,
-which is what an agent workspace wants. `cws init` also copies `SKILL.md`
-and this file into `.agents/skills/chrome-web-store-publish/`, so in a
-repository that has already done A or B the agent needs no extra step.
+The agent then reads `SKILL.md` and runs the CLI from option A, B or C. A
+cloned skill directory is version-pinned and works offline, which is what an
+agent workspace wants. `cws init` also copies `SKILL.md` and this file into
+`.agents/skills/chrome-web-store-publish/`, so a repository that already did B
+or C needs no extra step.
 
 ## The package name is cws-release
 
 The npm name **`cws-publish` belongs to an unrelated project**, so never run
 `npx cws-publish` or `npm i -g cws-publish` — you would install someone else's
-code. This CLI is published as **`cws-release`**. If a release is not on npm yet,
-fall back to the `github:` specifier (`github:XCreativeStudio/cws-release`).
+code. This CLI is published as **`cws-release`**.

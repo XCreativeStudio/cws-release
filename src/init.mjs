@@ -42,7 +42,7 @@ export function init({ cwd = process.cwd(), force = false, log = (line) => proce
   if (!existsSync(configPath) || defaultsOnly(configPath)) {
     log(`\nnext    fill publisherId and itemId in ${CONFIG_FILE} (never the key)`);
   }
-  log('        check   npx -y --package=github:XCreativeStudio/cws-release -- cws check');
+  log('        check   npx cws-release check');
   return 0;
 }
 

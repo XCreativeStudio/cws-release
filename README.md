@@ -1,13 +1,32 @@
-# cws-publish
+# cws-release
 
-Upload and publish Chrome extensions with the **Chrome Web Store API v2**, from
-one zero-dependency Node CLI.
+Publish Chrome extensions from the terminal, your CI, or an AI agent — with the
+**Chrome Web Store API v2**, from one zero-dependency Node CLI.
+
+**English** · [简体中文](README.zh-CN.md)
+
+Stop clicking through the developer dashboard for every release. `cws` uploads
+your zip, submits it for review, and tells you the store's real state — or the
+exact reason it refused.
+
+## Quick start
 
 ```sh
-cws check      # prove the credentials work, then print the item status
-cws release    # upload the zip, submit for review, print the result
-cws status     # published / submitted revision state
+npm i -D cws-release       # in your extension repository
+npx cws-release init       # once: writes .cws.json + the agent skill
+
+export CWS_SERVICE_ACCOUNT_FILE="$HOME/.config/cws/service-account.json"
+npx cws-release check      # proves the credentials work, in three seconds
+npx cws-release release    # upload -> submit for review -> print the state
 ```
+
+Prerequisites (`check` will tell you what is missing): the item already exists
+in the store, the publisher has 2FA on, and the service account is added under
+**Account** in the [Developer Dashboard](https://chrome.google.com/webstore/devconsole).
+The API cannot create a new item — the first upload and the listing tabs are
+manual.
+
+## Why this one
 
 - **No dependencies.** Node ≥ 22 signs the service-account JWT with `node:crypto`
   and uses the built-in `fetch`; there is nothing to install or audit.
@@ -17,58 +36,29 @@ cws status     # published / submitted revision state
   the store's state instead of inventing one.
 - **Built for agents.** Every command accepts `--json` and returns
   `{ ok, command, data }`; a failure returns a stable `error.code` and a hint on
-  what to fix. No log scraping.
-
-It also ships as a [skill](SKILL.md) for coding agents: the skill directory
-holds the procedure, the guardrails and the CLI together.
+  what to fix. No log scraping — see [For agents and scripts](#for-agents-and-scripts).
+- **Ships as a [skill](SKILL.md)** for coding agents: the procedure, the
+  guardrails and the CLI live together.
 
 ## Install
 
-**Several extensions? A dev dependency, one pin per repo** (recommended):
+| You have… | Use | Pin |
+| --- | --- | --- |
+| **Several extensions** | `npm i -D cws-release`, then `npx cws-release <cmd>` | `package.json` + lockfile, per repo |
+| One extension, or trying it | `npm i -g cws-release` | your machine |
+| A release pipeline | `uses: XCreativeStudio/cws-release@v1` | the tag |
 
-```sh
-npm i -D cws-release
-npm pkg set scripts.cws=cws
-npm run cws init        # once per repo
-npm run cws release     # every release
-```
+With a dev dependency each repository pins its own version, so upgrading one
+extension never changes another and CI installs exactly what you tested. A
+global install pins nothing — every project on that machine shares one version.
+[INSTALL.md](INSTALL.md) compares all four options, including running `cws` from
+an agent skill directory.
 
-Each repository pins its own version in `package.json` and the lockfile, so
-upgrading one extension never changes another, and CI installs exactly what
-you tested.
-
-**One extension, or just trying it?** A global command or npx:
-
-```sh
-npm i -g cws-release && cws release   # a permanent cws command
-npx -y cws-release -- cws release     # nothing saved, always latest
-```
-
-A global install pins nothing — every project on that machine shares one
-version. [INSTALL.md](INSTALL.md) compares all four options in a table.
-
-Run `init` once in each extension repository: it writes a `.cws.json` template
-and copies the agent skill into `.agents/skills/chrome-web-store-publish/`.
-Installing into an agent instead? Clone the repo into that skill directory and
-the agent follows [SKILL.md](SKILL.md); [INSTALL.md](INSTALL.md) covers that path.
-
-The npm package is **`cws-release`** (not `cws-publish` — that name belongs to an
-unrelated project). No build step, no `npm install` inside this repository.
-
-## One-time setup
-
-1. Google Cloud Console: enable **Chrome Web Store API**, create a service
-   account, download a JSON key.
-2. [Developer Dashboard](https://chrome.google.com/webstore/devconsole) →
-   **Account** → add the service-account email (one per publisher).
-3. Note the **Publisher ID** and the **item ID** (the extension ID).
-
-The API cannot create items: the first upload and the listing/privacy tabs are
-manual. After that, everything below is scriptable.
+No build step, and no `npm install` inside this repository.
 
 ## Configure
 
-Commit identifiers in `.cws.json`:
+Commit identifiers, never secrets, in `.cws.json` (`init` writes the template):
 
 ```json
 {
@@ -78,82 +68,81 @@ Commit identifiers in `.cws.json`:
 }
 ```
 
-Keep the key out of the repository:
+`itemId` is the 32-character extension id; `zip` may be a single `*`/`?` glob
+because build output usually carries the version. Point the CLI at the key:
 
 ```sh
-export CWS_SERVICE_ACCOUNT_FILE="$HOME/.config/cws/service-account.json"
-# or, in CI:
-export CWS_SERVICE_ACCOUNT="$(cat key.json)"
-# or reuse a token from gcloud / the OAuth playground:
-export CWS_ACCESS_TOKEN="$(gcloud auth print-access-token --scopes=https://www.googleapis.com/auth/chromewebstore)"
+export CWS_SERVICE_ACCOUNT_FILE="$HOME/.config/cws/service-account.json"   # local
+export CWS_SERVICE_ACCOUNT="$(cat key.json)"                               # CI secret
+export CWS_ACCESS_TOKEN="$(gcloud auth print-access-token \
+  --scopes=https://www.googleapis.com/auth/chromewebstore)"                # short-lived
 ```
 
-Environment overrides the file; `--zip` overrides both.
+Environment overrides the file; `--zip` overrides both. `CWS_PUBLISHER_ID`,
+`CWS_ITEM_ID` (`CWS_EXTENSION_ID` also works), `CWS_ZIP` and `CWS_PUBLISH_TYPE`
+override the matching keys.
 
 ## Commands
 
 | Command | What it does |
 | --- | --- |
-| `cws init` | Write a `.cws.json` template and the skill into the current repository |
-| `cws check` | Token exchange + `fetchStatus`; separates "the secret is set" from "the secret works" |
-| `cws upload [zip]` | `upload` the package and wait for asynchronous processing |
-| `cws publish` | `publish` the uploaded package for review |
-| `cws release [zip]` | upload + publish + status |
-| `cws status` | published and submitted revision state |
-| `cws cancel` | cancel a submission under review |
+| `cws init` | Write a `.cws.json` template and the agent skill into this repository |
+| `cws check` | Exchange the token and call `fetchStatus`; separates "the secret is set" from "the secret works" |
+| `cws upload [zip]` | Upload the package, then wait for asynchronous processing |
+| `cws publish` | Submit the uploaded package for review |
+| `cws release [zip]` | upload → publish → status, in one step |
+| `cws status` | Published and submitted revision state |
+| `cws cancel` | Cancel a submission that is under review |
 
 Flags: `--staged` (`STAGED_PUBLISH`), `--live` (`DEFAULT_PUBLISH`),
 `--block-on-warnings`, `--json`, `--timeout <ms>`, `--config <path>`,
-`--api <url>`.
+`--api <url>`, `--force` (with `init`).
+
+`status` is the honest answer to "is it live yet?": `PUBLISHED` in
+`publishedItemRevisionStatus` means live, anything else is still in review.
 
 ## For agents and scripts
 
-`--json` turns the CLI into an interface an agent can trust, instead of a log to
-scrape. Success goes to stdout, progress lines go to stderr.
+`--json` turns the CLI into an interface instead of a log to scrape. Success
+goes to stdout; progress lines go to stderr.
 
 ```jsonc
-// cws release --json  (success, stdout)
-{ "ok": true, "command": "release", "data": { "upload": {...}, "publish": {...}, "status": {...} } }
+// cws release --json      (stdout)
+{ "ok": true, "command": "release", "data": { "upload": {…}, "publish": {…}, "status": {…} } }
 ```
 
-Failure writes exactly one structured line to stderr, prefixed so it can be
+A failure writes exactly one structured line to stderr, prefixed so it can be
 found among the progress lines:
 
 ```sh
-cws:json {"ok":false,"error":{"code":"PUBLISHER_FORBIDDEN","status":403,"reason":"PERMISSION_DENIED","message":"HTTP 403: PERMISSION_DENIED: ...","hint":"Add the service-account email under Account in the Developer Dashboard, and check publisherId in .cws.json."}}
+cws:json {"ok":false,"error":{"code":"PUBLISHER_FORBIDDEN","status":403,
+  "reason":"PERMISSION_DENIED","message":"HTTP 403: PERMISSION_DENIED: …",
+  "hint":"Add the service-account email under Account in the Developer Dashboard, and check publisherId in .cws.json."}}
 ```
 
-`error.code` is stable and safe to branch on:
+Extract it with `sed -n 's/^cws:json //p'` and branch on `error.code`, which
+never changes meaning. The most common ones:
 
-| `code` | Meaning | Usual fix |
-| --- | --- | --- |
-| `NO_CREDENTIALS` | No key or token configured | Set `CWS_SERVICE_ACCOUNT_FILE` / `CWS_ACCESS_TOKEN` |
-| `CREDENTIALS_UNREADABLE` | Key file missing or malformed | Paste the whole JSON key, newlines included |
-| `AUTH_FAILED` | Google rejected the token | Token expired (≈1 h) or key is wrong |
-| `PUBLISHER_FORBIDDEN` | Account not authorized for the item | Add the service account in the dashboard |
-| `ITEM_NOT_FOUND` | Wrong `itemId`/`publisherId` | Fix `.cws.json` |
-| `ITEM_STATE_CONFLICT` | State blocks the request | Run `cws status`, act on the state |
-| `RATE_LIMITED` | Store throttled the call | Back off and retry |
-| `UPLOAD_REJECTED` | Store rejected the package | Raise the manifest version; check the manifest |
-| `UPLOAD_TIMEOUT` | Async upload did not settle | `--timeout`, or check the dashboard |
-| `MISCONFIGURED` | `.cws.json` is invalid | Fill the identifiers |
-| `INVALID_PACKAGE` | Zip missing, ambiguous or not a zip | Build the package, or pass an exact path |
-| `USAGE` | Command line could not be parsed | Fix arguments (exit code 2) |
-| `API_ERROR` | Unclassified store error | Read `status`/`reason` |
+| `code` | Usual fix |
+| --- | --- |
+| `NO_CREDENTIALS` | Set `CWS_SERVICE_ACCOUNT_FILE` or `CWS_ACCESS_TOKEN` |
+| `PUBLISHER_FORBIDDEN` | Add the service account in the dashboard; check `publisherId` |
+| `UPLOAD_REJECTED` | Raise the manifest version above the published one |
 
-Exit codes stay coarse for shells: `0` success, `1` failure, `2` usage. The
-`--json` shape for success is `{ ok, command, data }`; the keys of `data` are the
-raw API responses, unchanged.
+All 14 codes, with meanings and fixes: [docs/errors.md](docs/errors.md). Exit
+codes stay coarse for shells — `0` success, `1` failure, `2` usage — and the
+keys of `data` are the raw API responses, unchanged.
 
 ## CI
 
-As a GitHub Action (no install step, `result` and `code` as outputs):
+As a GitHub Action — it installs the CLI, checks the Node version, and exposes
+the JSON envelope as `result` and the failure code as `code`:
 
 ```yaml
 - uses: actions/checkout@v4
 - uses: actions/setup-node@v4
   with:
-    node-version: 22          # the CLI needs Node ≥ 22; the action checks this
+    node-version: 22
 - uses: XCreativeStudio/cws-release@v1
   with:
     command: release
@@ -162,41 +151,24 @@ As a GitHub Action (no install step, `result` and `code` as outputs):
     CWS_SERVICE_ACCOUNT: ${{ secrets.CWS_SERVICE_ACCOUNT }}
 ```
 
-Inputs: `command` (`release`, `upload`, `publish`, `status`, `check`, `cancel`),
-`zip`, `staged`, `block_on_warnings`, `timeout`, `json`, `cli_version`.
-Credentials are **not** inputs — put them in the step `env`, so they never show
-up in the action's resolved inputs.
+Inputs: `command`, `zip`, `staged`, `block_on_warnings`, `timeout`, `json`,
+`cli_version`. Credentials are **not** inputs — keep them in the step `env` so
+they never appear in the action's resolved inputs.
 
-As a plain command, on any CI:
+Other CI systems: [docs/ci.md](docs/ci.md).
 
-```yaml
-- run: npx -y cws-release -- cws release
-  env:
-    CWS_SERVICE_ACCOUNT: ${{ secrets.CWS_SERVICE_ACCOUNT }}
-```
+## What this CLI does and does not do
 
-Or, as a script that fails with the API's own reason and hint:
+Implemented: `upload`, `publish` (DEFAULT and STAGED), `fetchStatus`,
+`cancelSubmission`.
 
-```sh
-out=$(npx -y cws-release -- cws release --json 2>err.log) || {
-  sed -n 's/^cws:json //p' err.log | jq -r '.error | "\(.code): \(.message) — \(.hint // "")"'
-  exit 1
-}
-echo "$out" | jq -r '.data.status.publishedItemRevisionStatus.state'
-```
+Not implemented: `fetchReviews`, `getRatingSummary`, `queryMetrics`, `rollback`,
+`setPublishedDeployPercentage`. The v2 API offers them; this CLI does not call
+them — see [docs/COMPARISON.md](docs/COMPARISON.md) for the roadmap.
 
-## What the API can and cannot do
-
-| Can | Cannot |
-| --- | --- |
-| `upload` a package | create a new item |
-| `publish` (DEFAULT or STAGED) | edit the listing, screenshots or privacy answers |
-| `fetchStatus`, `fetchReviews`, `queryMetrics` | change visibility |
-| `cancelSubmission`, `rollback`, `setPublishedDeployPercentage` | — |
-
-Details: [Using the API](https://developer.chrome.com/docs/webstore/using-api),
-[service accounts](https://developer.chrome.com/docs/webstore/service-accounts),
-[REST v2](https://developer.chrome.com/docs/webstore/api/reference/rest).
+Outside the API's reach, so do these by hand in the dashboard: creating a new
+item, editing the listing, screenshots, privacy answers, visibility and
+pricing.
 
 ## Development
 
@@ -205,8 +177,8 @@ node --test
 ```
 
 The suite covers JWT signing, config precedence, upload/publish request shapes,
-asynchronous polling, error mapping, and one real HTTP round trip against a
-local server. No credentials needed.
+asynchronous polling, error mapping, the JSON error contract, and real HTTP
+round trips against a local server. No credentials needed.
 
 ## License
 

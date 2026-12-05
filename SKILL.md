@@ -15,17 +15,17 @@ Nothing is installed next to this file: GitHub is the source. Use whichever
 form is already available, from the repository root:
 
 ```sh
-npx -y cws-release -- cws <command>                             # nothing installed
-npm run cws <command>                                          # "scripts": { "cws": "cws" }
-node <skill-dir>/cws.mjs <command>                             # this clone, no network
+npx cws-release <command>              # installed as a dev dependency, or fetched
+npm run cws <command>                  # if package.json has "scripts": { "cws": "cws" }
+node <skill-dir>/cws.mjs <command>     # this clone, no network
 ```
 
-Both npm forms run with the repository root as cwd, so `.cws.json` resolves
-correctly. Run `cws init` once per repository: it writes the `.cws.json`
-template and copies this skill into `.agents/skills/` when missing. Do not
-retry with a bare `npx cws-publish` — that name on npm is another project. The
-package is `cws-release`; if a release is not on npm yet, use
-`--package=github:XCreativeStudio/cws-release --`.
+The package name comes first and the command second — **no `--` separator**,
+which the CLI would reject as an unknown option. Both npm forms run with the
+repository root as cwd, so `.cws.json` resolves correctly. Run `cws init` once
+per repository: it writes the `.cws.json` template and copies this skill into
+`.agents/skills/` when missing. Never run `npx cws-publish` — that npm name is
+an unrelated project.
 
 A clone whose `cws.mjs --help` shows no `init` line predates `init`; run it with
 the npx form above.
@@ -160,8 +160,8 @@ Or inline, with no extra action:
 ```
 
 The CLI has no dependencies, so the install step only clones and caches it; no
-`pnpm install` is needed. `npx -y cws-release -- cws release`
-also works as a single step — the cache warm-up is the only cost from then on.
+`pnpm install` is needed. `npx cws-release release` also works as a single
+step — the cache warm-up is the only cost from then on.
 
 ## Troubleshooting
 
